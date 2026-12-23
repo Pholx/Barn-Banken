@@ -329,7 +329,7 @@
       </section>
     </main>
 
-    <footer class="app-footer" aria-label="Appversion">Barn-Banken v16 · Pholx</footer>
+    <footer class="app-footer" aria-label="Appversion">Barn-Banken v17 · Pholx</footer>
 
     <!-- ================= MODAL: EDIT SAVINGS GOAL (NO PIN) ================= -->
     <div id="modal-goal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-goal-title">
@@ -547,106 +547,133 @@
         <!-- TAB 2: SETTINGS -->
         <div id="tab-settings" class="tab-panel">
           <form id="form-settings" class="form-stack">
-            <div class="panel-block inset">
-              <strong>👶 Barnprofil</strong>
-              <div class="field-row mt-xs">
-                <div class="field grow">
-                  <label for="set-name">Barnets namn</label>
-                  <input id="set-name" type="text" maxlength="24" required />
-                </div>
-                <div class="field grow field-date">
-                  <label for="set-birthdate">Födelsedatum <span id="set-age-calc" class="muted"></span></label>
-                  <input id="set-birthdate" type="date" min="2005-01-01" />
+            <details class="panel-block inset accordion-card">
+              <summary class="accordion-head">
+                <span>👶 Barnprofil</span>
+                <span class="accordion-chev" aria-hidden="true">▾</span>
+              </summary>
+              <div class="accordion-body">
+                <div class="field-row">
+                  <div class="field grow">
+                    <label for="set-name">Barnets namn</label>
+                    <input id="set-name" type="text" maxlength="24" required />
+                  </div>
+                  <div class="field grow field-date">
+                    <label for="set-birthdate">Födelsedatum <span id="set-age-calc" class="muted"></span></label>
+                    <input id="set-birthdate" type="date" min="2005-01-01" />
+                  </div>
                 </div>
               </div>
-            </div>
+            </details>
 
-            <div id="settings-allowance-section" class="panel-block inset">
-              <div class="switch-row">
-                <strong>🪙 Veckopeng &amp; automatik</strong>
-                <input id="set-sched-enabled" type="checkbox" class="toggle-check" />
+            <details id="settings-allowance-section" class="panel-block inset accordion-card">
+              <summary class="accordion-head">
+                <span>🪙 Veckopeng &amp; automatik</span>
+                <span class="accordion-chev" aria-hidden="true">▾</span>
+              </summary>
+              <div class="accordion-body">
+                <div class="switch-row">
+                  <span>Automatisk veckopeng</span>
+                  <input id="set-sched-enabled" type="checkbox" class="toggle-check" />
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="set-allowance">Veckopeng (kr)</label>
+                    <input id="set-allowance" type="number" inputmode="numeric" min="1" max="1000" required />
+                  </div>
+                  <div class="field">
+                    <label for="set-coin">Myntvalör (kr)</label>
+                    <input id="set-coin" type="number" inputmode="numeric" min="1" max="100" required />
+                  </div>
+                </div>
+                <div class="field-row">
+                  <div class="field grow">
+                    <label for="set-sched-weekday">Dag</label>
+                    <select id="set-sched-weekday">
+                      <option value="1">Måndag</option>
+                      <option value="2">Tisdag</option>
+                      <option value="3">Onsdag</option>
+                      <option value="4">Torsdag</option>
+                      <option value="5">Fredag</option>
+                      <option value="6">Lördag</option>
+                      <option value="0">Söndag</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="set-sched-time">Tid</label>
+                    <input id="set-sched-time" type="time" required />
+                  </div>
+                </div>
+                <small id="set-sched-next" class="muted"></small>
+                <button id="btn-manual-allowance-once" class="btn btn-ghost btn-sm" type="button">🪙 Ge engångs-veckopeng direkt nu</button>
               </div>
-              <div class="field-row mt-xs">
-                <div class="field">
-                  <label for="set-allowance">Veckopeng (kr)</label>
-                  <input id="set-allowance" type="number" inputmode="numeric" min="1" max="1000" required />
-                </div>
-                <div class="field">
-                  <label for="set-coin">Myntvalör (kr)</label>
-                  <input id="set-coin" type="number" inputmode="numeric" min="1" max="100" required />
-                </div>
-              </div>
-              <div class="field-row mt-xs">
-                <div class="field grow">
-                  <label for="set-sched-weekday">Dag</label>
-                  <select id="set-sched-weekday">
-                    <option value="1">Måndag</option>
-                    <option value="2">Tisdag</option>
-                    <option value="3">Onsdag</option>
-                    <option value="4">Torsdag</option>
-                    <option value="5">Fredag</option>
-                    <option value="6">Lördag</option>
-                    <option value="0">Söndag</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="set-sched-time">Tid</label>
-                  <input id="set-sched-time" type="time" required />
-                </div>
-              </div>
-              <small id="set-sched-next" class="muted"></small>
-              <button id="btn-manual-allowance-once" class="btn btn-ghost btn-sm mt-xs" type="button">🪙 Ge engångs-veckopeng direkt nu</button>
-            </div>
+            </details>
 
-            <div class="panel-block inset">
-              <strong>🥚 Sparbonus</strong>
-              <div class="field-row mt-xs">
-                <div class="field">
-                  <label for="set-bonus-pct">Sparbonus (%)</label>
-                  <input id="set-bonus-pct" type="number" inputmode="numeric" min="0" max="200" required />
+            <details class="panel-block inset accordion-card">
+              <summary class="accordion-head">
+                <span>🥚 Sparbonus</span>
+                <span class="accordion-chev" aria-hidden="true">▾</span>
+              </summary>
+              <div class="accordion-body">
+                <div class="field-row">
+                  <div class="field">
+                    <label for="set-bonus-pct">Sparbonus (%)</label>
+                    <input id="set-bonus-pct" type="number" inputmode="numeric" min="0" max="200" required />
+                  </div>
+                  <div class="field">
+                    <label for="set-bonus-days">Väntetid (dagar)</label>
+                    <input id="set-bonus-days" type="number" inputmode="numeric" min="1" max="365" required />
+                  </div>
                 </div>
-                <div class="field">
-                  <label for="set-bonus-days">Väntetid (dagar)</label>
-                  <input id="set-bonus-days" type="number" inputmode="numeric" min="1" max="365" required />
+              </div>
+            </details>
+
+            <details class="panel-block inset accordion-card">
+              <summary class="accordion-head">
+                <span>⚡ Räntetrappa (% per månad)</span>
+                <span class="accordion-chev" aria-hidden="true">▾</span>
+              </summary>
+              <div class="accordion-body">
+                <div class="tier-row">
+                  <span>Upp till</span>
+                  <input id="set-t1-cap" type="number" inputmode="numeric" min="1" max="100000" />
+                  <span class="tier-arrow">kr →</span>
+                  <input id="set-t1-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
+                  <span>%</span>
+                </div>
+                <div class="tier-row">
+                  <span>Upp till</span>
+                  <input id="set-t2-cap" type="number" inputmode="numeric" min="2" max="100000" />
+                  <span class="tier-arrow">kr →</span>
+                  <input id="set-t2-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
+                  <span>%</span>
+                </div>
+                <div class="tier-row">
+                  <span class="tier-over-label">Över gränsen</span>
+                  <span class="tier-arrow">→</span>
+                  <input id="set-t3-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
+                  <span>%</span>
                 </div>
               </div>
-            </div>
+            </details>
 
-            <div class="panel-block inset">
-              <strong>⚡ Räntetrappa (% per månad)</strong>
-              <div class="tier-row mt-xs">
-                <span>Upp till</span>
-                <input id="set-t1-cap" type="number" inputmode="numeric" min="1" max="100000" />
-                <span class="tier-arrow">kr →</span>
-                <input id="set-t1-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
-                <span>%</span>
+            <details class="panel-block inset accordion-card">
+              <summary class="accordion-head">
+                <span>🔒 Föräldra-PIN</span>
+                <span class="accordion-chev" aria-hidden="true">▾</span>
+              </summary>
+              <div class="accordion-body">
+                <label class="check-inline">
+                  <input id="set-pin-enabled" type="checkbox" checked />
+                  <span><strong>Använd föräldra-PIN</strong></span>
+                </label>
+                <small id="set-pin-note" class="muted"></small>
+                <div class="field">
+                  <label for="set-new-pin">Byt föräldra-PIN (lämna tomt för att behålla)</label>
+                  <input id="set-new-pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="Ny 4-siffrig PIN" />
+                </div>
               </div>
-              <div class="tier-row">
-                <span>Upp till</span>
-                <input id="set-t2-cap" type="number" inputmode="numeric" min="2" max="100000" />
-                <span class="tier-arrow">kr →</span>
-                <input id="set-t2-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
-                <span>%</span>
-              </div>
-              <div class="tier-row">
-                <span class="tier-over-label">Över gränsen</span>
-                <span class="tier-arrow">→</span>
-                <input id="set-t3-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
-                <span>%</span>
-              </div>
-            </div>
-
-            <div class="panel-block inset">
-              <label class="check-inline">
-                <input id="set-pin-enabled" type="checkbox" checked />
-                <span><strong>Använd föräldra-PIN</strong></span>
-              </label>
-              <small id="set-pin-note" class="muted"></small>
-              <div class="field mt-xs">
-                <label for="set-new-pin">Byt föräldra-PIN (lämna tomt för att behålla)</label>
-                <input id="set-new-pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="Ny 4-siffrig PIN" />
-              </div>
-            </div>
+            </details>
 
             <button class="btn btn-primary" type="submit">Spara inställningar</button>
           </form>

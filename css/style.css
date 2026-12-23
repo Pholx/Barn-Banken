@@ -1408,6 +1408,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 
 .accordion-card {
   padding: 0;
+  gap: 0;
   overflow: hidden;
 }
 
@@ -1806,6 +1807,9 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
   .panel-block {
     padding: 12px;
+  }
+  .panel-block.accordion-card {
+    padding: 0;
   }
   .accordion-head {
     padding: 12px;

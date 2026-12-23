@@ -1792,6 +1792,7 @@
       });
       const section = $('settings-allowance-section');
       if (section) {
+        section.open = true;
         section.scrollIntoView({ behavior: 'smooth', block: 'center' });
         section.classList.remove('highlight-pulse');
         void section.offsetWidth; // restart animation
@@ -1895,7 +1896,11 @@
       openTransferConfirmModal(dir, amt);
     });
 
-    // Settings form
+    // Settings form (auto-open collapsed accordion on invalid HTML5 field)
+    $('form-settings').addEventListener('invalid', function (e) {
+      const det = e.target && e.target.closest ? e.target.closest('details') : null;
+      if (det) det.open = true;
+    }, true);
     $('form-settings').addEventListener('submit', function (e) {
       e.preventDefault();
       const newPin = $('set-new-pin').value.trim();
