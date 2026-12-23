@@ -40,6 +40,7 @@ html, body {
   background: radial-gradient(circle at top left, var(--bg-accent), var(--bg) 55%, #fef7ec 100%);
   color: var(--text);
   min-height: 100vh;
+  overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -344,6 +345,7 @@ h2, h3, h4 {
   line-height: 1;
   color: #b83d1c;
   letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
 }
 
 .spend-currency {
@@ -408,6 +410,7 @@ h2, h3, h4 {
   font-weight: 900;
   line-height: 1;
   color: #136c46;
+  font-variant-numeric: tabular-nums;
 }
 
 .save-currency {
@@ -541,6 +544,7 @@ h2, h3, h4 {
   font-weight: 800;
   font-size: 0.98rem;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .tx-amount.pos { color: #167a4e; }
@@ -590,6 +594,7 @@ h2, h3, h4 {
   font-weight: 900;
   color: #136c46;
   margin: 4px 0 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 .save-big-val small {
@@ -628,6 +633,7 @@ h2, h3, h4 {
   display: flex;
   flex-direction: column;
   align-items: center;
+  text-align: center;
   gap: 3px;
 }
 
@@ -677,6 +683,8 @@ h2, h3, h4 {
 .egg-item-top {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
   font-weight: 800;
   font-size: 0.92rem;
   margin-bottom: 6px;
@@ -888,6 +896,7 @@ h2, h3, h4 {
 .drop-sum {
   font-size: 1.4rem;
   font-weight: 900;
+  font-variant-numeric: tabular-nums;
 }
 
 .drop-egg-sum {
@@ -995,9 +1004,11 @@ input[type="text"],
 input[type="number"],
 input[type="password"],
 input[type="url"],
+input[type="date"],
 input[type="time"],
 select {
   width: 100%;
+  min-height: 44px;
   padding: 10px 12px;
   border-radius: 12px;
   border: 1.5px solid var(--border);
@@ -1122,6 +1133,18 @@ input:focus, select:focus {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 7px 10px;
+}
+
+.parent-profile-bar span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parent-profile-bar .btn-xs {
+  margin-top: 0;
+  flex-shrink: 0;
 }
 
 .profile-list {
@@ -1441,10 +1464,10 @@ input:focus, select:focus {
 
 .tier-row {
   display: grid;
-  grid-template-columns: 60px 72px 34px 66px 16px;
+  grid-template-columns: 54px minmax(52px, 1fr) 30px minmax(50px, 0.85fr) 14px;
   align-items: center;
   gap: 6px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
 }
 
@@ -1480,6 +1503,7 @@ input:focus, select:focus {
 
 .qr-box {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
   background: #fff;
@@ -1487,6 +1511,11 @@ input:focus, select:focus {
   border-radius: var(--radius-sm);
   padding: 12px;
   min-height: 120px;
+}
+
+.qr-box svg {
+  max-width: 100%;
+  height: auto;
 }
 
 /* ================= TOAST ================= */
@@ -1708,6 +1737,36 @@ input:focus, select:focus {
   font-size: 0.72rem;
   color: var(--muted);
   opacity: 0.65;
+}
+
+/* Compact phone tuning (Galaxy S23 ~360px CSS width) */
+@media (max-width: 400px) {
+  .modal-backdrop {
+    padding: 8px;
+  }
+  .modal-sheet {
+    padding: 14px;
+    border-radius: 20px;
+  }
+  .panel-block {
+    padding: 12px;
+  }
+  .accordion-head {
+    padding: 12px;
+  }
+  .accordion-body {
+    padding: 0 12px 12px;
+  }
+  .btn-tile {
+    min-width: 0;
+    padding: 10px 4px;
+  }
+  .btn-tile strong {
+    font-size: 0.8rem;
+  }
+  .btn-tile small {
+    font-size: 0.68rem;
+  }
 }
 
 .toast {
