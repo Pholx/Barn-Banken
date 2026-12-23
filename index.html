@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e7c7b" />
+  <meta name="description" content="Barn-Banken – lekfull digital sparbössa med två hinkar, sparmål, 30-dagars sparbonus och räntetrappa." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Barn-Banken" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <title>Barn-Banken</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar" id="topbar">
+      <div class="topbar-brand">
+        <button id="btn-back" class="icon-btn hidden" type="button" aria-label="Tillbaka">←</button>
+        <div class="brand-text">
+          <h1 id="app-title">Barn-Banken</h1>
+          <span id="sim-badge" class="sim-badge hidden" title="Simulerad testtid aktiv"></span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-sync-pill" class="sync-pill" type="button" title="Synkstatus">Lokal</button>
+        <button id="btn-sound" class="icon-btn" type="button" aria-label="Ljud på eller av" title="Ljud">🔊</button>
+        <button id="btn-parent" class="icon-btn lock-btn" type="button" aria-label="Föräldrameny" title="Föräldrameny">🔒</button>
+      </div>
+    </header>
+
+    <!-- Main Views Container -->
+    <main class="views-container">
+      <!-- ================= ONBOARDING VIEW ================= -->
+      <section id="view-onboarding" class="view hidden" aria-label="Kom igång">
+        <div class="card hero-card">
+          <div class="hero-emoji" aria-hidden="true">🏦✨</div>
+          <h2>Välkommen till Barn-Banken!</h2>
+          <p class="muted">En lekfull digital sparbössa med <strong>Spendera</strong> och <strong>Spara</strong>. All data stannar hos er familj.</p>
+        </div>
+
+        <form id="form-onboarding" class="card form-stack" autocomplete="off">
+          <div class="field">
+            <label for="ob-name">Barnets namn</label>
+            <input id="ob-name" type="text" maxlength="24" placeholder="T.ex. Alex" required />
+          </div>
+          <div class="field">
+            <label for="ob-birthdate">Födelsedatum</label>
+            <input id="ob-birthdate" type="date" min="2005-01-01" />
+          </div>
+          <div class="field">
+            <label for="ob-pin">Välj föräldra-PIN (4 siffror)</label>
+            <input id="ob-pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="••••" required />
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="ob-allowance">Veckopeng (kr)</label>
+              <input id="ob-allowance" type="number" inputmode="numeric" min="1" max="1000" value="30" required />
+            </div>
+            <div class="field">
+              <label for="ob-weekday">Utdelningsdag</label>
+              <select id="ob-weekday">
+                <option value="1">Måndag</option>
+                <option value="2">Tisdag</option>
+                <option value="3">Onsdag</option>
+                <option value="4">Torsdag</option>
+                <option value="5">Fredag</option>
+                <option value="6" selected>Lördag</option>
+                <option value="0">Söndag</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ob-time">Tid</label>
+              <input id="ob-time" type="time" value="09:00" required />
+            </div>
+          </div>
+
+          <details class="collapsible">
+            <summary>Redan en familjelänk eller Google Sheets-länk?</summary>
+            <div class="field mt-sm">
+              <label for="ob-share-link">Klistra in delningslänk eller Apps Script-URL</label>
+              <input id="ob-share-link" type="url" placeholder="https://..." />
+              <small class="muted">Lämna tomt om du vill testa lokalt i webbläsaren först.</small>
+              <button id="btn-ob-sheets-guide" class="btn btn-ghost btn-sm mt-xs" type="button">📖 Läs guide: Hur funkar Google Sheets-synk?</button>
+            </div>
+          </details>
+
+          <label class="check-inline">
+            <input id="ob-sim-mode" type="checkbox" />
+            <span>🧪 Starta i simuleringsläge (PC-test — synkar ej till Google Sheets)</span>
+          </label>
+
+          <button class="btn btn-primary btn-lg" type="submit">Starta Barn-Banken</button>
+          <p id="ob-error" class="form-error hidden"></p>
+        </form>
+      </section>
+
+      <!-- ================= HOME VIEW ================= -->
+      <section id="view-home" class="view hidden" aria-label="Översikt">
+        <!-- Pending scheduled allowance banner -->
+        <div id="allowance-banner" class="allowance-banner hidden" role="button" tabindex="0">
+          <div class="allowance-banner-left">
+            <span class="bounce-emoji" aria-hidden="true">🪙</span>
+            <div>
+              <strong id="allowance-banner-title">Veckopengen är här!</strong>
+              <span id="allowance-banner-sub" class="allowance-banner-sub">+30 kr redo att dela upp</span>
+            </div>
+          </div>
+          <span class="allowance-banner-cta">Öppna →</span>
+        </div>
+
+        <!-- Primary Bucket: SPENDERA -->
+        <article class="card bucket-spend" aria-label="Spendera-hinken">
+          <div class="bucket-header">
+            <div class="bucket-title-group">
+              <span class="bucket-icon" aria-hidden="true">🍦</span>
+              <div>
+                <span class="bucket-eyebrow">Använd när du vill</span>
+                <h2 class="bucket-name">Spendera</h2>
+              </div>
+            </div>
+            <div class="coin-stack-badge" aria-hidden="true">🪙</div>
+          </div>
+          <div class="spend-balance-row">
+            <span id="home-spend-balance" class="spend-balance">0</span>
+            <span class="spend-currency">kr</span>
+          </div>
+          <div id="home-spend-coins" class="mini-coins-row" aria-hidden="true"></div>
+        </article>
+
+        <!-- Secondary Bucket: SPARA (tap to inspect breakdown, flash & goal) -->
+        <article id="card-save-nav" class="card bucket-save" role="button" tabindex="0" aria-label="Öppna Spara-hinken">
+          <div class="save-card-top">
+            <div class="bucket-title-group">
+              <span class="bucket-icon sm" aria-hidden="true">🏦</span>
+              <div>
+                <span class="bucket-eyebrow">Växer med bonus &amp; ränta</span>
+                <h2 class="bucket-name sm">Spara</h2>
+              </div>
+            </div>
+            <div class="save-balance-group">
+              <div class="save-badges-inline">
+                <span id="home-save-new-badge" class="badge badge-flash hidden">⚡ Nytt!</span>
+                <span id="home-save-egg-badge" class="badge badge-egg hidden">🥚 +0 kr</span>
+              </div>
+              <div class="save-balance-val">
+                <span id="home-save-balance">0</span>
+                <span class="save-currency">kr</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="goal-mini" id="home-goal-mini">
+            <div class="goal-mini-label">
+              <span id="home-goal-title">🧱 Mitt sparmål</span>
+              <span id="home-goal-progress-text" class="goal-mini-nums">0 / 400 kr</span>
+            </div>
+            <div class="progress-track">
+              <div id="home-goal-bar" class="progress-fill" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="card-tap-hint">Tryck för att se ränta, bonus &amp; sparmål →</div>
+        </article>
+
+        <!-- Recent History -->
+        <section id="card-history" class="card history-card" aria-label="Senaste händelser" tabindex="0">
+          <div class="section-head">
+            <h3>Senaste händelser</h3>
+            <span id="home-next-payout" class="muted small-text"></span>
+          </div>
+          <ul id="home-history-list" class="tx-list"></ul>
+          <p id="home-history-empty" class="muted empty-msg">Inga händelser ännu. Tryck på 🔒 för att lägga in pengar eller testa veckopeng!</p>
+          <div id="home-history-more" class="card-tap-hint hidden"></div>
+        </section>
+      </section>
+
+      <!-- ================= SAVE DETAIL VIEW ================= -->
+      <section id="view-save" class="view hidden" aria-label="Spara-hinken">
+        <!-- Flash celebration banner (auto-shown when unseen interest or hatched bonus exists) -->
+        <div id="save-flash-banner" class="flash-banner hidden" role="status">
+          <div class="flash-sparks" aria-hidden="true">⚡✨🎉</div>
+          <div id="save-flash-content" class="flash-content"></div>
+        </div>
+
+        <article class="card save-detail-hero">
+          <div class="save-detail-top">
+            <span class="bucket-eyebrow">Totalt i Spara-hinken</span>
+            <div class="save-big-val"><span id="save-total-balance">0</span> <small>kr</small></div>
+          </div>
+
+          <!-- 3-color segmented bar -->
+          <div class="seg-bar" role="img" aria-label="Fördelning av sparandet">
+            <div id="seg-own" class="seg-part seg-own" style="width:100%"></div>
+            <div id="seg-bonus" class="seg-part seg-bonus" style="width:0%"></div>
+            <div id="seg-interest" class="seg-part seg-interest" style="width:0%"></div>
+          </div>
+
+          <div class="seg-legend">
+            <div class="legend-item">
+              <span class="dot dot-own"></span>
+              <span class="legend-label">Eget sparande</span>
+              <strong id="save-own-val">0 kr</strong>
+            </div>
+            <div class="legend-item">
+              <span class="dot dot-bonus"></span>
+              <span class="legend-label" id="save-bonus-label">Bonus (50 %)</span>
+              <strong id="save-bonus-val">0 kr</strong>
+            </div>
+            <div class="legend-item">
+              <span class="dot dot-interest"></span>
+              <span class="legend-label">Ränta</span>
+              <strong id="save-interest-val">0 kr</strong>
+            </div>
+          </div>
+
+          <div class="rate-info-box" id="save-rate-info"></div>
+        </article>
+
+        <!-- Pending Bonus Eggs -->
+        <article id="card-pending-eggs" class="card hidden">
+          <div class="section-head">
+            <h3>🥚 Bonus som växer</h3>
+            <span id="pending-eggs-total" class="badge badge-egg">+0 kr</span>
+          </div>
+          <p class="muted small-text mt-xs">Låt pengarna ligga kvar i Spara så kläcks bonusen automatiskt!</p>
+          <ul id="pending-eggs-list" class="egg-list"></ul>
+        </article>
+
+        <!-- Freely Editable Savings Goal -->
+        <article class="card goal-card">
+          <div class="section-head">
+            <h3>🎯 Mitt sparmål</h3>
+            <button id="btn-edit-goal" class="btn btn-soft btn-sm" type="button">Ändra sparmål</button>
+          </div>
+          <div class="goal-showcase">
+            <div id="goal-display-emoji" class="goal-big-emoji" aria-hidden="true">🧱</div>
+            <div class="goal-display-info">
+              <div id="goal-display-name" class="goal-display-name">Mitt sparmål</div>
+              <div id="goal-display-nums" class="muted">0 av 400 kr</div>
+            </div>
+          </div>
+          <div class="progress-track lg">
+            <div id="goal-display-bar" class="progress-fill" style="width:0%"></div>
+          </div>
+          <div id="goal-display-left" class="goal-left-text">400 kr kvar</div>
+        </article>
+      </section>
+
+      <!-- ================= COIN SORTER VIEW ================= -->
+      <section id="view-sorter" class="view hidden" aria-label="Dela upp pengar">
+        <div class="card sorter-head">
+          <div class="sorter-title-row">
+            <span id="sorter-emoji" class="bucket-icon sm" aria-hidden="true">🪙</span>
+            <div>
+              <h2 id="sorter-title">Veckopeng</h2>
+              <p id="sorter-sub" class="muted small-text">Dra mynt och sedlar till Spendera eller Spara!</p>
+            </div>
+          </div>
+          <div id="sorter-bonus-hint" class="sorter-bonus-hint hidden">
+            🥚 Lägg i <strong>Spara</strong> så får du <strong id="sorter-bonus-pct">50 %</strong> extra bonus!
+          </div>
+        </div>
+
+        <!-- Coin tray -->
+        <div class="card coin-tray-card">
+          <div class="tray-meta">
+            <span>Kvar att dela upp: <strong id="sorter-remaining-kr">0 kr</strong></span>
+            <div class="tray-actions">
+              <button id="btn-sorter-split" class="btn btn-soft btn-sm hidden" type="button">💱 Växla</button>
+              <button id="btn-sorter-undo" class="btn btn-ghost btn-sm" type="button" disabled>↩️ Ångra</button>
+            </div>
+          </div>
+          <div id="coin-tray" class="coin-tray" aria-label="Mynt att dra"></div>
+          <div id="sorter-done-box" class="sorter-done-box hidden">
+            <div class="hero-emoji" aria-hidden="true">🎉✨</div>
+            <h3 id="sorter-done-title">Allt uppdelat!</h3>
+            <p id="sorter-done-summary" class="muted"></p>
+            <button id="btn-sorter-finish" class="btn btn-primary btn-lg mt-sm" type="button">Klar!</button>
+          </div>
+        </div>
+
+        <!-- Two large drop-zone buckets -->
+        <div class="drop-buckets">
+          <div id="drop-spend" class="drop-zone drop-spend" data-bucket="spend">
+            <span class="drop-emoji" aria-hidden="true">🍦</span>
+            <strong>Spendera</strong>
+            <span id="sorter-spend-total" class="drop-sum">+0 kr</span>
+            <button id="btn-tap-spend" class="btn btn-soft btn-xs" type="button">+ Lägg här</button>
+          </div>
+          <div id="drop-save" class="drop-zone drop-save" data-bucket="save">
+            <span class="drop-emoji" aria-hidden="true">🏦</span>
+            <strong>Spara</strong>
+            <span id="sorter-save-total" class="drop-sum">+0 kr</span>
+            <span id="sorter-save-egg-total" class="drop-egg-sum hidden">🥚 +0 kr väntar</span>
+            <button id="btn-tap-save" class="btn btn-soft btn-xs" type="button">+ Lägg här</button>
+          </div>
+        </div>
+
+        <button id="btn-sorter-cancel" class="btn btn-ghost btn-block mt-sm" type="button">Avbryt</button>
+      </section>
+    </main>
+
+    <!-- ================= MODAL: EDIT SAVINGS GOAL (NO PIN) ================= -->
+    <div id="modal-goal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-goal-title">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <h3 id="modal-goal-title">Ändra sparmål</h3>
+          <button id="btn-goal-close" class="icon-btn" type="button" aria-label="Stäng">✕</button>
+        </div>
+
+        <div class="goal-live-preview">
+          <div class="goal-live-top">
+            <span id="goal-prev-emoji" class="goal-prev-emoji">🧱</span>
+            <div>
+              <strong id="goal-prev-name">Mitt sparmål</strong>
+              <div id="goal-prev-nums" class="muted small-text">0 av 400 kr</div>
+            </div>
+          </div>
+          <div class="progress-track lg mt-xs">
+            <div id="goal-prev-bar" class="progress-fill" style="width:0%"></div>
+          </div>
+          <div id="goal-prev-left" class="goal-left-text">400 kr kvar</div>
+        </div>
+
+        <div class="field">
+          <label>Välj bild</label>
+          <div id="goal-emoji-grid" class="emoji-grid"></div>
+        </div>
+        <div class="field">
+          <label for="goal-input-name">Vad sparar du till?</label>
+          <input id="goal-input-name" type="text" maxlength="28" placeholder="T.ex. Lego, cykel, gosedjur" />
+        </div>
+        <div class="field">
+          <label for="goal-input-target">Målsumma (kr)</label>
+          <div class="stepper-row">
+            <button id="btn-goal-minus" class="btn btn-soft" type="button">-50</button>
+            <input id="goal-input-target" type="number" inputmode="numeric" min="10" max="50000" step="10" />
+            <button id="btn-goal-plus" class="btn btn-soft" type="button">+50</button>
+          </div>
+          <input id="goal-input-slider" class="range-input mt-xs" type="range" min="20" max="2000" step="10" />
+        </div>
+
+        <button id="btn-goal-save" class="btn btn-primary btn-lg mt-sm" type="button">Spara mål</button>
+      </div>
+    </div>
+
+    <!-- ================= MODAL: PIN KEYPAD ================= -->
+    <div id="modal-pin" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-pin-title">
+      <div class="modal-sheet pin-sheet">
+        <div class="modal-head">
+          <h3 id="modal-pin-title">🔒 Föräldra-PIN</h3>
+          <button id="btn-pin-close" class="icon-btn" type="button" aria-label="Stäng">✕</button>
+        </div>
+        <div id="pin-dots" class="pin-dots" aria-live="polite">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <p id="pin-error" class="form-error hidden">Fel PIN-kod, försök igen.</p>
+        <div id="pin-keypad" class="pin-keypad">
+          <button type="button" data-digit="1">1</button>
+          <button type="button" data-digit="2">2</button>
+          <button type="button" data-digit="3">3</button>
+          <button type="button" data-digit="4">4</button>
+          <button type="button" data-digit="5">5</button>
+          <button type="button" data-digit="6">6</button>
+          <button type="button" data-digit="7">7</button>
+          <button type="button" data-digit="8">8</button>
+          <button type="button" data-digit="9">9</button>
+          <button type="button" data-action="clear" class="key-muted">C</button>
+          <button type="button" data-digit="0">0</button>
+          <button type="button" data-action="back" class="key-muted">⌫</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= MODAL: PARENT MENU ================= -->
+    <div id="modal-parent" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-parent-title">
+      <div class="modal-sheet parent-sheet">
+        <div class="modal-head">
+          <h3 id="modal-parent-title">🔓 Föräldrameny</h3>
+          <button id="btn-parent-close" class="icon-btn" type="button" aria-label="Stäng och lås">✕</button>
+        </div>
+
+        <nav class="tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="actions" role="tab">Händelser</button>
+          <button type="button" class="tab-btn" data-tab="settings" role="tab">Inställningar</button>
+          <button type="button" class="tab-btn" data-tab="sync" role="tab">Synk &amp; Test</button>
+        </nav>
+
+        <!-- TAB 1: ACTIONS -->
+        <div id="tab-actions" class="tab-panel active">
+          <!-- Add money (hands off to child coin sorter & locks menu) -->
+          <div class="panel-block">
+            <h4>Lägg till pengar (öppnar myntsorteraren)</h4>
+            <div class="quick-action-grid">
+              <button id="btn-add-allowance" class="btn btn-tile" type="button">
+                <span>🪙</span>
+                <strong>Veckopeng</strong>
+                <small id="lbl-quick-allowance">Automatisk</small>
+              </button>
+              <button id="btn-add-chore" class="btn btn-tile" type="button">
+                <span>🧹</span>
+                <strong>Hemmajobb</strong>
+                <small>Bonus efter 30 d</small>
+              </button>
+              <button id="btn-add-gift" class="btn btn-tile" type="button">
+                <span>🎁</span>
+                <strong>Present</strong>
+                <small>Ingen bonus</small>
+              </button>
+            </div>
+
+            <form id="form-extra-income" class="sub-form hidden mt-sm">
+              <div class="field-row">
+                <div class="field">
+                  <label id="lbl-extra-amount" for="extra-amount">Belopp (kr)</label>
+                  <input id="extra-amount" type="number" inputmode="numeric" min="1" max="5000" placeholder="20" required />
+                </div>
+                <div class="field grow">
+                  <label id="lbl-extra-note" for="extra-note">Vad för något?</label>
+                  <input id="extra-note" type="text" maxlength="40" placeholder="T.ex. Städat rummet" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button id="btn-extra-cancel" class="btn btn-ghost" type="button">Avbryt</button>
+                <button class="btn btn-primary grow" type="submit">Lämna till barnet →</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Withdraw purchase -->
+          <div class="panel-block">
+            <h4>Dra av köp</h4>
+            <form id="form-purchase" class="form-stack">
+              <div class="seg-toggle">
+                <label><input type="radio" name="p-bucket" value="spend" checked /><span>🍦 Spendera</span></label>
+                <label><input type="radio" name="p-bucket" value="save" /><span>🏦 Spara</span></label>
+              </div>
+              <div id="purchase-emoji-grid" class="emoji-grid sm"></div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="purchase-amount">Summa (kr)</label>
+                  <input id="purchase-amount" type="number" inputmode="numeric" min="1" max="50000" placeholder="25" required />
+                </div>
+                <div class="field grow">
+                  <label for="purchase-note">Vad köptes?</label>
+                  <input id="purchase-note" type="text" maxlength="40" placeholder="T.ex. Glass" />
+                </div>
+              </div>
+              <div id="purchase-warning" class="warn-box hidden"></div>
+              <button class="btn btn-danger" type="submit">Dra av köp</button>
+            </form>
+          </div>
+
+          <!-- Transfer between buckets -->
+          <div class="panel-block">
+            <h4>Flytta mellan hinkar</h4>
+            <form id="form-transfer" class="form-stack">
+              <div class="seg-toggle">
+                <label><input type="radio" name="t-dir" value="spend-to-save" checked /><span>Spendera → Spara</span></label>
+                <label><input type="radio" name="t-dir" value="save-to-spend" /><span>Spara → Spendera</span></label>
+              </div>
+              <div class="field">
+                <label for="transfer-amount">Summa (kr)</label>
+                <input id="transfer-amount" type="number" inputmode="numeric" min="1" max="50000" placeholder="20" required />
+              </div>
+              <div id="transfer-warning" class="warn-box hidden"></div>
+              <button class="btn btn-soft" type="submit">Flytta pengar</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- TAB 2: SETTINGS -->
+        <div id="tab-settings" class="tab-panel">
+          <form id="form-settings" class="form-stack">
+            <div class="field-row">
+              <div class="field grow">
+                <label for="set-name">Barnets namn</label>
+                <input id="set-name" type="text" maxlength="24" required />
+              </div>
+              <div class="field grow">
+                <label for="set-birthdate">Födelsedatum <span id="set-age-calc" class="muted"></span></label>
+                <input id="set-birthdate" type="date" min="2005-01-01" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="set-allowance">Veckopeng (kr)</label>
+                <input id="set-allowance" type="number" inputmode="numeric" min="1" max="1000" required />
+              </div>
+              <div class="field">
+                <label for="set-coin">Myntvalör (kr)</label>
+                <input id="set-coin" type="number" inputmode="numeric" min="1" max="100" required />
+              </div>
+            </div>
+
+            <div id="settings-allowance-section" class="panel-block inset">
+              <div class="switch-row">
+                <strong>Automatisk veckopeng</strong>
+                <input id="set-sched-enabled" type="checkbox" class="toggle-check" />
+              </div>
+              <div class="field-row mt-xs">
+                <div class="field grow">
+                  <label for="set-sched-weekday">Dag</label>
+                  <select id="set-sched-weekday">
+                    <option value="1">Måndag</option>
+                    <option value="2">Tisdag</option>
+                    <option value="3">Onsdag</option>
+                    <option value="4">Torsdag</option>
+                    <option value="5">Fredag</option>
+                    <option value="6">Lördag</option>
+                    <option value="0">Söndag</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="set-sched-time">Tid</label>
+                  <input id="set-sched-time" type="time" required />
+                </div>
+              </div>
+              <small id="set-sched-next" class="muted"></small>
+              <button id="btn-manual-allowance-once" class="btn btn-ghost btn-sm mt-xs" type="button">🪙 Ge engångs-veckopeng direkt nu</button>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="set-bonus-pct">Sparbonus (%)</label>
+                <input id="set-bonus-pct" type="number" inputmode="numeric" min="0" max="200" required />
+              </div>
+              <div class="field">
+                <label for="set-bonus-days">Väntetid (dagar)</label>
+                <input id="set-bonus-days" type="number" inputmode="numeric" min="1" max="365" required />
+              </div>
+            </div>
+
+            <div class="panel-block inset">
+              <strong>Räntetrappa (% per månad)</strong>
+              <div class="tier-row mt-xs">
+                <span>Upp till</span>
+                <input id="set-t1-cap" type="number" inputmode="numeric" min="1" max="100000" />
+                <span>kr →</span>
+                <input id="set-t1-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
+                <span>%</span>
+              </div>
+              <div class="tier-row">
+                <span>Upp till</span>
+                <input id="set-t2-cap" type="number" inputmode="numeric" min="2" max="100000" />
+                <span>kr →</span>
+                <input id="set-t2-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
+                <span>%</span>
+              </div>
+              <div class="tier-row">
+                <span>Över gränsen</span>
+                <span class="tier-spacer"></span>
+                <span>→</span>
+                <input id="set-t3-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
+                <span>%</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="set-new-pin">Byt föräldra-PIN (lämna tomt för att behålla)</label>
+              <input id="set-new-pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="Ny 4-siffrig PIN" />
+            </div>
+
+            <button class="btn btn-primary" type="submit">Spara inställningar</button>
+          </form>
+        </div>
+
+        <!-- TAB 3: SYNC & TEST -->
+        <div id="tab-sync" class="tab-panel">
+          <div class="panel-block">
+            <h4>☁️ Google Sheets-synk (valfritt)</h4>
+            <p class="muted small-text">Klistra in din Web App-länk från Google Apps Script (<code>apps-script/Code.gs</code>) för att dela saldot mellan mobiler och platta.</p>
+            <button id="btn-open-sheets-guide" class="btn btn-soft btn-sm" type="button">📖 Så kopplar du Google Sheets &amp; var datan sparas</button>
+            <div class="field mt-xs">
+              <label for="sync-script-url">Apps Script-URL</label>
+              <input id="sync-script-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+            </div>
+            <div class="btn-row mt-xs">
+              <button id="btn-sync-save" class="btn btn-primary grow" type="button">Spara &amp; synka</button>
+              <button id="btn-sync-pull" class="btn btn-soft" type="button">Hämta nu</button>
+            </div>
+            <p id="sync-status-msg" class="muted small-text mt-xs"></p>
+          </div>
+
+          <div class="panel-block">
+            <h4>📱 Dela till annan mobil / platta</h4>
+            <p class="muted small-text">Skanna QR-koden eller kopiera länken på andra enheten för snabb koppling.</p>
+            <label class="check-inline mt-xs">
+              <input id="chk-share-pin" type="checkbox" />
+              <span>Inkludera PIN i delningslänk (bekvämt hemma, använd ej publikt)</span>
+            </label>
+            <div id="qr-container" class="qr-box mt-xs"></div>
+            <button id="btn-copy-share" class="btn btn-soft btn-block mt-xs" type="button">📋 Kopiera delningslänk</button>
+          </div>
+
+          <div class="panel-block">
+            <h4>🧪 PC-Testsimulator</h4>
+            <details id="sim-panel" class="collapsible sim-details hidden">
+              <summary>Öppna testsimulator (tidsresa)</summary>
+              <p class="muted small-text mt-xs">Testa veckopengs-schemat, ränteblixtar och 30-dagars bonusägg direkt utan att vänta.</p>
+              <p id="sim-status-text" class="small-text mt-xs"><strong>Simulerad förskjutning:</strong> 0 dagar</p>
+              <div class="btn-row mt-xs">
+                <button id="btn-sim-1" class="btn btn-soft grow" type="button">+1 dag</button>
+                <button id="btn-sim-7" class="btn btn-soft grow" type="button">+7 dagar</button>
+                <button id="btn-sim-30" class="btn btn-soft grow" type="button">+30 dagar</button>
+              </div>
+              <button id="btn-sim-reset" class="btn btn-ghost btn-block mt-xs" type="button">Återställ testtid</button>
+            </details>
+            <p id="sim-locked-msg" class="muted small-text hidden">🛡️ Skarpt läge — testsimulatorn är avstängd för att skydda riktiga saldot.</p>
+          </div>
+
+          <div class="panel-block">
+            <h4>💾 Säkerhetskopia &amp; Återställning</h4>
+            <div class="btn-row">
+              <button id="btn-export-json" class="btn btn-soft grow" type="button">Exportera JSON</button>
+              <label class="btn btn-soft grow file-btn">
+                Importera JSON
+                <input id="input-import-json" type="file" accept="application/json,.json" hidden />
+              </label>
+            </div>
+            <button id="btn-reset-all" class="btn btn-danger btn-block mt-sm" type="button">Nollställ all appdata</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= MODAL: ALL HISTORY ================= -->
+    <div id="modal-history" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-history-title">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <h3 id="modal-history-title">📋 Alla händelser</h3>
+          <button id="btn-history-close" class="icon-btn" type="button" aria-label="Stäng">✕</button>
+        </div>
+        <ul id="all-history-list" class="tx-list"></ul>
+      </div>
+    </div>
+
+    <!-- ================= MODAL: TRANSFER CONFIRMATION ================= -->
+    <div id="modal-transfer-confirm" class="modal-backdrop modal-top hidden" role="dialog" aria-modal="true" aria-labelledby="transfer-confirm-title">
+      <div class="modal-sheet transfer-sheet">
+        <div class="modal-head">
+          <h3 id="transfer-confirm-title">Flytta pengar?</h3>
+          <button id="btn-transfer-x" class="icon-btn" type="button" aria-label="Stäng">✕</button>
+        </div>
+        <div id="transfer-confirm-amount" class="transfer-hero"></div>
+        <ul id="transfer-confirm-impacts" class="impact-list"></ul>
+        <div class="transfer-goal-box">
+          <div class="goal-mini-label">
+            <span id="transfer-goal-label">🎯 Sparmål</span>
+            <span id="transfer-goal-nums" class="goal-mini-nums"></span>
+          </div>
+          <div id="transfer-goal-bar-wrap" class="progress-track lg">
+            <div id="transfer-goal-bar" class="progress-fill" style="width:0%"></div>
+          </div>
+          <div id="transfer-goal-delta" class="transfer-goal-delta"></div>
+        </div>
+        <div class="btn-row mt-xs">
+          <button id="btn-transfer-cancel" class="btn btn-soft grow" type="button">Avbryt</button>
+          <button id="btn-transfer-confirm" class="btn btn-primary grow" type="button">Flytta</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= MODAL: MULTI-STEP RESET CONFIRMATION ================= -->
+    <div id="modal-reset-confirm" class="modal-backdrop modal-top hidden" role="dialog" aria-modal="true" aria-labelledby="modal-reset-title">
+      <div class="modal-sheet transfer-sheet">
+        <div class="modal-head">
+          <h3 id="modal-reset-title">⚠️ Nollställ all appdata?</h3>
+          <button id="btn-reset-x" class="icon-btn" type="button" aria-label="Stäng">✕</button>
+        </div>
+        <div id="reset-summary" class="reset-summary"></div>
+        <p id="reset-archive-info" class="muted small-text"></p>
+        <label id="reset-local-backup-wrap" class="check-inline hidden">
+          <input id="chk-reset-backup" type="checkbox" checked />
+          <span>Ladda ner JSON-backup först (rekommenderas)</span>
+        </label>
+        <label class="check-inline">
+          <input id="chk-reset-understand" type="checkbox" />
+          <span><strong>Steg 1:</strong> Jag förstår att saldot i appen nollställs.</span>
+        </label>
+        <div class="field">
+          <label for="reset-pin-input"><strong>Steg 2:</strong> Skriv in din 4-siffriga föräldra-PIN</label>
+          <input id="reset-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" />
+        </div>
+        <p id="reset-error" class="form-error hidden"></p>
+        <div class="btn-row mt-xs">
+          <button id="btn-reset-cancel" class="btn btn-soft grow" type="button">Avbryt</button>
+          <button id="btn-reset-confirm" class="btn btn-danger grow" type="button" disabled>Bekräfta nollställning</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= MODAL: GOOGLE SHEETS & PRIVACY GUIDE ================= -->
+    <div id="modal-sheets-guide" class="modal-backdrop modal-top hidden" role="dialog" aria-modal="true" aria-labelledby="modal-guide-title">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <h3 id="modal-guide-title">📖 Google Sheets &amp; dataskydd</h3>
+          <button id="btn-guide-close" class="icon-btn" type="button" aria-label="Stäng">✕</button>
+        </div>
+
+        <div class="guide-info-box">
+          <h4>Var sparas datan?</h4>
+          <ul class="guide-bullets">
+            <li><strong>Lokalt läge (standard):</strong> All data sparas enbart lokalt i webbläsaren (<code>localStorage</code>) på din enhet. Inget skickas någonstans.</li>
+            <li><strong>Med Google Sheets-synk:</strong> All data sparas i <strong>ditt eget Google Kalkylark</strong> på din Google Drive. Skriptet skapar automatiskt två flikar: <code>State</code> (aktuellt saldo &amp; inställningar) och <code>Historik</code> (läsbar tabell över alla händelser). Vid nollställning arkiveras allt i en ny flik döpt till <code>Borttaget_ÅÅÅÅ-MM-DD_HHMM</code>.</li>
+            <li><strong>Integritet:</strong> Appen har ingen egen server och lagrar inga personuppgifter. Kommunikationen går direkt mellan era enheter och ditt eget Google Apps Script, skyddat av din 4-siffriga <code>FAMILY_PIN</code>.</li>
+          </ul>
+        </div>
+
+        <div class="guide-section">
+          <h4>Så kopplar du ihop (6 steg)</h4>
+          <ol class="guide-list">
+            <li>Skapa ett nytt tomt <strong>Google Kalkylark</strong> på din Google Drive (t.ex. <em>&quot;Barn-Banken&quot;</em>).</li>
+            <li>Välj <strong>Tillägg → Apps Script</strong>, ta bort standardkoden, klistra in <code>Code.gs</code> (använd knappen nedan) och klicka på <strong>diskett-ikonen (💾 Spara projekt på Drive)</strong> eller <code>Ctrl+S</code>.</li>
+            <li>Öppna <strong>Projektinställningar (⚙️ i vänstermenyn) → Skriptegenskaper → Lägg till skriptegenskap</strong>:<br/>
+              Egenskap: <code>FAMILY_PIN</code> · Värde: <strong>exakt samma 4-siffriga föräldra-PIN som i appen</strong> → <strong>Spara skriptegenskaper</strong>.</li>
+            <li>Klicka på blåa knappen <strong>Implementera</strong> (uppe till höger) → <strong>Ny implementering</strong>.<br/>
+              Klicka på <strong>kugghjulet (⚙️) bredvid &quot;Välj typ&quot;</strong> uppe till vänster i rutan → välj <strong>Webbapp</strong>.<br/>
+              Ställ in <em>Kör som:</em> <strong>Jag</strong> och <em>Vem har åtkomst:</em> <strong>Alla</strong> <small class="muted">(krävs för att mobilen ska nå API:et; alla anrop kräver rätt <code>FAMILY_PIN</code>)</small> → klicka <strong>Implementera</strong>.</li>
+            <li>Klicka <strong>Godkänn åtkomst</strong> och välj ditt konto. Om Google visar <em>&quot;Google har inte verifierat den här appen&quot;</em> (normalt för egna privata skript): klicka <strong>Avancerat</strong> → <strong>Gå till [projektnamn] (osäkert)</strong> → <strong>Tillåt</strong>.</li>
+            <li>Kopiera <strong>Webbadressen</strong> (slutar på <code>/exec</code>), klistra in den i <strong>Föräldramenyn → Synk &amp; Test</strong> och tryck <strong>Spara &amp; synka</strong>. Skanna sedan QR-koden på övriga enheter!</li>
+          </ol>
+          <div class="guide-security-box">
+            <strong>🛡️ Varför &quot;Vem har åtkomst: Alla&quot; — kan hela internet se vårt kalkylark?</strong>
+            <ul class="guide-bullets">
+              <li><strong>Nej.</strong> Själva kalkylarket på din Google Drive förblir helt privat — ingen utomstående kan hitta eller öppna det.</li>
+              <li><em>&quot;Alla&quot;</em> innebär bara att familjens mobiler och surfplatta kan skicka anrop till din hemliga <code>/exec</code>-adress utan att vara inloggade på ditt Google-konto.</li>
+              <li>Adressen har ett långt slumpat ID som inte går att söka fram, och varje hämtning/sparning stoppas automatiskt om inte rätt 4-siffriga <code>FAMILY_PIN</code> skickas med.</li>
+              <li>Dela bara länken/QR-koden inom familjen.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="btn-row mt-xs">
+          <button id="btn-copy-codegs" class="btn btn-primary grow" type="button">📋 Kopiera Apps Script-kod (Code.gs)</button>
+          <button id="btn-guide-done" class="btn btn-soft" type="button">Stäng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="./js/engine.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/qr.js"></script>
+  <script src="./js/sync.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

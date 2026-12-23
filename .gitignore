@@ -1,0 +1,7 @@
+# Internal status documentation & local backups (never publish)
+*-status.md
+.env
+*Backup*/
+barn-banken-backup-*.json
+.DS_Store
+Thumbs.db
