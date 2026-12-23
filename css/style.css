@@ -1239,7 +1239,7 @@ input:focus, select:focus {
 }
 
 .emoji-grid.sm {
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .emoji-opt {
@@ -1325,6 +1325,46 @@ input:focus, select:focus {
 
 .panel-block.inset {
   background: var(--surface-soft);
+}
+
+.accordion-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.accordion-head {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--text);
+  user-select: none;
+}
+
+.accordion-head::-webkit-details-marker {
+  display: none;
+}
+
+.accordion-chev {
+  color: var(--muted);
+  font-size: 1rem;
+  transition: transform 0.18s ease;
+}
+
+.accordion-card[open] .accordion-chev {
+  transform: rotate(180deg);
+}
+
+.accordion-body {
+  padding: 0 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .quick-action-grid {

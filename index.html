@@ -329,7 +329,7 @@
       </section>
     </main>
 
-    <footer class="app-footer" aria-label="Appversion">Barn-Banken v13 · Pholx</footer>
+    <footer class="app-footer" aria-label="Appversion">Barn-Banken v14 · Pholx</footer>
 
     <!-- ================= MODAL: EDIT SAVINGS GOAL (NO PIN) ================= -->
     <div id="modal-goal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-goal-title">
@@ -547,32 +547,34 @@
         <!-- TAB 2: SETTINGS -->
         <div id="tab-settings" class="tab-panel">
           <form id="form-settings" class="form-stack">
-            <div class="field-row">
-              <div class="field grow">
-                <label for="set-name">Barnets namn</label>
-                <input id="set-name" type="text" maxlength="24" required />
-              </div>
-              <div class="field grow">
-                <label for="set-birthdate">Födelsedatum <span id="set-age-calc" class="muted"></span></label>
-                <input id="set-birthdate" type="date" min="2005-01-01" />
-              </div>
-            </div>
-
-            <div class="field-row">
-              <div class="field">
-                <label for="set-allowance">Veckopeng (kr)</label>
-                <input id="set-allowance" type="number" inputmode="numeric" min="1" max="1000" required />
-              </div>
-              <div class="field">
-                <label for="set-coin">Myntvalör (kr)</label>
-                <input id="set-coin" type="number" inputmode="numeric" min="1" max="100" required />
+            <div class="panel-block inset">
+              <strong>👶 Barnprofil</strong>
+              <div class="field-row mt-xs">
+                <div class="field grow">
+                  <label for="set-name">Barnets namn</label>
+                  <input id="set-name" type="text" maxlength="24" required />
+                </div>
+                <div class="field grow">
+                  <label for="set-birthdate">Födelsedatum <span id="set-age-calc" class="muted"></span></label>
+                  <input id="set-birthdate" type="date" min="2005-01-01" />
+                </div>
               </div>
             </div>
 
             <div id="settings-allowance-section" class="panel-block inset">
               <div class="switch-row">
-                <strong>Automatisk veckopeng</strong>
+                <strong>🪙 Veckopeng &amp; automatik</strong>
                 <input id="set-sched-enabled" type="checkbox" class="toggle-check" />
+              </div>
+              <div class="field-row mt-xs">
+                <div class="field">
+                  <label for="set-allowance">Veckopeng (kr)</label>
+                  <input id="set-allowance" type="number" inputmode="numeric" min="1" max="1000" required />
+                </div>
+                <div class="field">
+                  <label for="set-coin">Myntvalör (kr)</label>
+                  <input id="set-coin" type="number" inputmode="numeric" min="1" max="100" required />
+                </div>
               </div>
               <div class="field-row mt-xs">
                 <div class="field grow">
@@ -596,19 +598,22 @@
               <button id="btn-manual-allowance-once" class="btn btn-ghost btn-sm mt-xs" type="button">🪙 Ge engångs-veckopeng direkt nu</button>
             </div>
 
-            <div class="field-row">
-              <div class="field">
-                <label for="set-bonus-pct">Sparbonus (%)</label>
-                <input id="set-bonus-pct" type="number" inputmode="numeric" min="0" max="200" required />
-              </div>
-              <div class="field">
-                <label for="set-bonus-days">Väntetid (dagar)</label>
-                <input id="set-bonus-days" type="number" inputmode="numeric" min="1" max="365" required />
+            <div class="panel-block inset">
+              <strong>🥚 Sparbonus</strong>
+              <div class="field-row mt-xs">
+                <div class="field">
+                  <label for="set-bonus-pct">Sparbonus (%)</label>
+                  <input id="set-bonus-pct" type="number" inputmode="numeric" min="0" max="200" required />
+                </div>
+                <div class="field">
+                  <label for="set-bonus-days">Väntetid (dagar)</label>
+                  <input id="set-bonus-days" type="number" inputmode="numeric" min="1" max="365" required />
+                </div>
               </div>
             </div>
 
             <div class="panel-block inset">
-              <strong>Räntetrappa (% per månad)</strong>
+              <strong>⚡ Räntetrappa (% per månad)</strong>
               <div class="tier-row mt-xs">
                 <span>Upp till</span>
                 <input id="set-t1-cap" type="number" inputmode="numeric" min="1" max="100000" />
@@ -649,31 +654,58 @@
 
         <!-- TAB 3: SYNC & TEST -->
         <div id="tab-sync" class="tab-panel">
-          <div class="panel-block">
-            <h4>☁️ Google Sheets-synk (valfritt)</h4>
-            <p class="muted small-text">Klistra in din Web App-länk från Google Apps Script (<code>apps-script/Code.gs</code>) för att dela saldot mellan mobiler och platta.</p>
-            <button id="btn-open-sheets-guide" class="btn btn-soft btn-sm" type="button">📖 Så kopplar du Google Sheets &amp; var datan sparas</button>
-            <div class="field mt-xs">
-              <label for="sync-script-url">Apps Script-URL</label>
-              <input id="sync-script-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          <details class="panel-block accordion-card">
+            <summary class="accordion-head">
+              <span>☁️ Google Sheets-synk (valfritt)</span>
+              <span class="accordion-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="accordion-body">
+              <p class="muted small-text">Klistra in din Web App-länk från Google Apps Script (<code>apps-script/Code.gs</code>) för att dela saldot mellan mobiler och platta.</p>
+              <button id="btn-open-sheets-guide" class="btn btn-soft btn-sm" type="button">📖 Så kopplar du Google Sheets &amp; var datan sparas</button>
+              <div class="field mt-xs">
+                <label for="sync-script-url">Apps Script-URL</label>
+                <input id="sync-script-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+              </div>
+              <div class="btn-row mt-xs">
+                <button id="btn-sync-save" class="btn btn-primary grow" type="button">Spara &amp; synka</button>
+                <button id="btn-sync-pull" class="btn btn-soft" type="button">Hämta nu</button>
+              </div>
+              <p id="sync-status-msg" class="muted small-text mt-xs"></p>
             </div>
-            <div class="btn-row mt-xs">
-              <button id="btn-sync-save" class="btn btn-primary grow" type="button">Spara &amp; synka</button>
-              <button id="btn-sync-pull" class="btn btn-soft" type="button">Hämta nu</button>
-            </div>
-            <p id="sync-status-msg" class="muted small-text mt-xs"></p>
-          </div>
+          </details>
 
-          <div class="panel-block">
-            <h4>📱 Dela till annan mobil / platta</h4>
-            <p class="muted small-text">Skanna QR-koden eller kopiera länken på andra enheten för snabb koppling.</p>
-            <label class="check-inline mt-xs">
-              <input id="chk-share-pin" type="checkbox" />
-              <span>Inkludera PIN i delningslänk (bekvämt hemma, använd ej publikt)</span>
-            </label>
-            <div id="qr-container" class="qr-box mt-xs"></div>
-            <button id="btn-copy-share" class="btn btn-soft btn-block mt-xs" type="button">📋 Kopiera delningslänk</button>
-          </div>
+          <details id="acc-share" class="panel-block accordion-card">
+            <summary class="accordion-head">
+              <span>📱 Dela till annan mobil / platta</span>
+              <span class="accordion-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="accordion-body">
+              <p class="muted small-text">Skanna QR-koden eller kopiera länken på andra enheten för snabb koppling.</p>
+              <label class="check-inline mt-xs">
+                <input id="chk-share-pin" type="checkbox" />
+                <span>Inkludera PIN i delningslänk (bekvämt hemma, använd ej publikt)</span>
+              </label>
+              <div id="qr-container" class="qr-box mt-xs"></div>
+              <button id="btn-copy-share" class="btn btn-soft btn-block mt-xs" type="button">📋 Kopiera delningslänk</button>
+            </div>
+          </details>
+
+          <details class="panel-block accordion-card">
+            <summary class="accordion-head">
+              <span>💾 Säkerhetskopia &amp; Återställning</span>
+              <span class="accordion-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="accordion-body">
+              <div class="btn-row">
+                <button id="btn-export-json" class="btn btn-soft grow" type="button">Exportera JSON</button>
+                <label class="btn btn-soft grow file-btn">
+                  Importera JSON
+                  <input id="input-import-json" type="file" accept="application/json,.json" hidden />
+                </label>
+              </div>
+              <button id="btn-reset-all" class="btn btn-danger btn-block mt-sm" type="button">Nollställ all appdata</button>
+            </div>
+          </details>
 
           <div class="panel-block">
             <h4>🧪 PC-Testsimulator</h4>
@@ -689,18 +721,6 @@
               <button id="btn-sim-reset" class="btn btn-ghost btn-block mt-xs" type="button">Återställ testtid</button>
             </details>
             <p id="sim-locked-msg" class="muted small-text hidden">🛡️ Skarpt läge — testsimulatorn är avstängd för att skydda riktiga saldot.</p>
-          </div>
-
-          <div class="panel-block">
-            <h4>💾 Säkerhetskopia &amp; Återställning</h4>
-            <div class="btn-row">
-              <button id="btn-export-json" class="btn btn-soft grow" type="button">Exportera JSON</button>
-              <label class="btn btn-soft grow file-btn">
-                Importera JSON
-                <input id="input-import-json" type="file" accept="application/json,.json" hidden />
-              </label>
-            </div>
-            <button id="btn-reset-all" class="btn btn-danger btn-block mt-sm" type="button">Nollställ all appdata</button>
           </div>
         </div>
       </div>

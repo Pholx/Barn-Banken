@@ -2032,6 +2032,9 @@
     $('btn-sync-pull').addEventListener('click', function () {
       pullFromCloud(false);
     });
+    $('acc-share').addEventListener('toggle', function () {
+      if ($('acc-share').open) renderQrPreview();
+    });
     $('chk-share-pin').addEventListener('change', renderQrPreview);
     $('btn-copy-share').addEventListener('click', function () {
       if (!Sync.isValidScriptUrl(syncCfg.scriptUrl)) {
