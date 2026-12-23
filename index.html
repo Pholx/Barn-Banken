@@ -329,7 +329,7 @@
       </section>
     </main>
 
-    <footer class="app-footer" aria-label="Appversion">Barn-Banken v17 · Pholx</footer>
+    <footer class="app-footer" aria-label="Appversion">Barn-Banken v18 · Pholx</footer>
 
     <!-- ================= MODAL: EDIT SAVINGS GOAL (NO PIN) ================= -->
     <div id="modal-goal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-goal-title">
@@ -464,84 +464,100 @@
         <!-- TAB 1: ACTIONS -->
         <div id="tab-actions" class="tab-panel active">
           <!-- Add money (hands off to child coin sorter & locks menu) -->
-          <div class="panel-block">
-            <h4>Lägg till pengar (öppnar myntsorteraren)</h4>
-            <div class="quick-action-grid">
-              <button id="btn-add-allowance" class="btn btn-tile" type="button">
-                <span>🪙</span>
-                <strong>Veckopeng</strong>
-                <small id="lbl-quick-allowance">Automatisk</small>
-              </button>
-              <button id="btn-add-chore" class="btn btn-tile" type="button">
-                <span>🧹</span>
-                <strong>Hemmajobb</strong>
-                <small>Bonus efter 30 d</small>
-              </button>
-              <button id="btn-add-gift" class="btn btn-tile" type="button">
-                <span>🎁</span>
-                <strong>Present</strong>
-                <small>Ingen bonus</small>
-              </button>
-            </div>
+          <details class="panel-block accordion-card">
+            <summary class="accordion-head">
+              <span>💰 Lägg till pengar</span>
+              <span class="accordion-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="accordion-body">
+              <small class="muted">Öppnar myntsorteraren för barnet</small>
+              <div class="quick-action-grid">
+                <button id="btn-add-allowance" class="btn btn-tile" type="button">
+                  <span>🪙</span>
+                  <strong>Veckopeng</strong>
+                  <small id="lbl-quick-allowance">Automatisk</small>
+                </button>
+                <button id="btn-add-chore" class="btn btn-tile" type="button">
+                  <span>🧹</span>
+                  <strong>Hemmajobb</strong>
+                  <small>Bonus efter 30 d</small>
+                </button>
+                <button id="btn-add-gift" class="btn btn-tile" type="button">
+                  <span>🎁</span>
+                  <strong>Present</strong>
+                  <small>Ingen bonus</small>
+                </button>
+              </div>
 
-            <form id="form-extra-income" class="sub-form hidden mt-sm">
-              <div class="field-row">
-                <div class="field">
-                  <label id="lbl-extra-amount" for="extra-amount">Belopp (kr)</label>
-                  <input id="extra-amount" type="number" inputmode="numeric" min="1" max="5000" placeholder="20" required />
+              <form id="form-extra-income" class="sub-form hidden mt-sm">
+                <div class="field-row">
+                  <div class="field">
+                    <label id="lbl-extra-amount" for="extra-amount">Belopp (kr)</label>
+                    <input id="extra-amount" type="number" inputmode="numeric" min="1" max="5000" placeholder="20" required />
+                  </div>
+                  <div class="field grow">
+                    <label id="lbl-extra-note" for="extra-note">Vad för något?</label>
+                    <input id="extra-note" type="text" maxlength="40" placeholder="T.ex. Städat rummet" />
+                  </div>
                 </div>
-                <div class="field grow">
-                  <label id="lbl-extra-note" for="extra-note">Vad för något?</label>
-                  <input id="extra-note" type="text" maxlength="40" placeholder="T.ex. Städat rummet" />
+                <div class="btn-row">
+                  <button id="btn-extra-cancel" class="btn btn-ghost" type="button">Avbryt</button>
+                  <button class="btn btn-primary grow" type="submit">Lämna till barnet →</button>
                 </div>
-              </div>
-              <div class="btn-row">
-                <button id="btn-extra-cancel" class="btn btn-ghost" type="button">Avbryt</button>
-                <button class="btn btn-primary grow" type="submit">Lämna till barnet →</button>
-              </div>
-            </form>
-          </div>
+              </form>
+            </div>
+          </details>
 
           <!-- Withdraw purchase -->
-          <div class="panel-block">
-            <h4>Dra av köp</h4>
-            <form id="form-purchase" class="form-stack">
-              <div class="seg-toggle">
-                <label><input type="radio" name="p-bucket" value="spend" checked /><span>🍦 Spendera</span></label>
-                <label><input type="radio" name="p-bucket" value="save" /><span>🏦 Spara</span></label>
-              </div>
-              <div id="purchase-emoji-grid" class="emoji-grid sm"></div>
-              <div class="field-row">
-                <div class="field">
-                  <label for="purchase-amount">Summa (kr)</label>
-                  <input id="purchase-amount" type="number" inputmode="numeric" min="1" max="50000" placeholder="25" required />
+          <details class="panel-block accordion-card">
+            <summary class="accordion-head">
+              <span>🛍️ Dra av köp</span>
+              <span class="accordion-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="accordion-body">
+              <form id="form-purchase" class="form-stack">
+                <div class="seg-toggle">
+                  <label><input type="radio" name="p-bucket" value="spend" checked /><span>🍦 Spendera</span></label>
+                  <label><input type="radio" name="p-bucket" value="save" /><span>🏦 Spara</span></label>
                 </div>
-                <div class="field grow">
-                  <label for="purchase-note">Vad köptes?</label>
-                  <input id="purchase-note" type="text" maxlength="40" placeholder="T.ex. Glass" />
+                <div id="purchase-emoji-grid" class="emoji-grid sm"></div>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="purchase-amount">Summa (kr)</label>
+                    <input id="purchase-amount" type="number" inputmode="numeric" min="1" max="50000" placeholder="25" required />
+                  </div>
+                  <div class="field grow">
+                    <label for="purchase-note">Vad köptes?</label>
+                    <input id="purchase-note" type="text" maxlength="40" placeholder="T.ex. Glass" />
+                  </div>
                 </div>
-              </div>
-              <div id="purchase-warning" class="warn-box hidden"></div>
-              <button class="btn btn-danger" type="submit">Dra av köp</button>
-            </form>
-          </div>
+                <div id="purchase-warning" class="warn-box hidden"></div>
+                <button class="btn btn-danger" type="submit">Dra av köp</button>
+              </form>
+            </div>
+          </details>
 
           <!-- Transfer between buckets -->
-          <div class="panel-block">
-            <h4>Flytta mellan hinkar</h4>
-            <form id="form-transfer" class="form-stack">
-              <div class="seg-toggle">
-                <label><input type="radio" name="t-dir" value="spend-to-save" checked /><span>Spendera → Spara</span></label>
-                <label><input type="radio" name="t-dir" value="save-to-spend" /><span>Spara → Spendera</span></label>
-              </div>
-              <div class="field">
-                <label for="transfer-amount">Summa (kr)</label>
-                <input id="transfer-amount" type="number" inputmode="numeric" min="1" max="50000" placeholder="20" required />
-              </div>
-              <div id="transfer-warning" class="warn-box hidden"></div>
-              <button class="btn btn-soft" type="submit">Flytta pengar</button>
-            </form>
-          </div>
+          <details class="panel-block accordion-card">
+            <summary class="accordion-head">
+              <span>🔄 Flytta mellan hinkar</span>
+              <span class="accordion-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="accordion-body">
+              <form id="form-transfer" class="form-stack">
+                <div class="seg-toggle">
+                  <label><input type="radio" name="t-dir" value="spend-to-save" checked /><span>Spendera → Spara</span></label>
+                  <label><input type="radio" name="t-dir" value="save-to-spend" /><span>Spara → Spendera</span></label>
+                </div>
+                <div class="field">
+                  <label for="transfer-amount">Summa (kr)</label>
+                  <input id="transfer-amount" type="number" inputmode="numeric" min="1" max="50000" placeholder="20" required />
+                </div>
+                <div id="transfer-warning" class="warn-box hidden"></div>
+                <button class="btn btn-soft" type="submit">Flytta pengar</button>
+              </form>
+            </div>
+          </details>
         </div>
 
         <!-- TAB 2: SETTINGS -->
