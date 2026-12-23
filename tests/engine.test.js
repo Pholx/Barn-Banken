@@ -266,4 +266,25 @@ function assertApprox(actual, expected, eps, msg) {
   }
 })();
 
-console.log('ALL_TESTS_PASSED (10 suites)');
+(function testZeroPendingBonusLotTransition() {
+  const s = Engine.createDefaultState();
+  s.profile.onboarded = true;
+  s.settings.bonusRate = 0.25;
+  s.settings.bonusMaturityDays = 14;
+  s.settings.allowanceSchedule.enabled = false;
+  const t0 = Date.UTC(2026, 0, 1, 10, 0, 0);
+  s.save.lastInterestDate = t0;
+
+  Engine.depositSplit(s, { source: 'chore', spendAmount: 0, saveAmount: 10, now: t0 });
+  assert.strictEqual(s.save.lots.length, 1);
+  assert.strictEqual(s.save.lots[0].pendingBonus, 3, 'Expected Math.round(10 * 0.25) === 3');
+  assert.strictEqual(s.save.lots[0].bonusStatus, 'pending');
+
+  Engine.withdrawFromSave(s, { amount: 9, now: t0 + Engine.MS_PER_DAY });
+  assert.strictEqual(s.save.lots.length, 1);
+  assert.strictEqual(s.save.lots[0].remainingAmount, 1);
+  assert.strictEqual(s.save.lots[0].pendingBonus, 0);
+  assert.strictEqual(s.save.lots[0].bonusStatus, 'none', 'Lot with 0 kr pending bonus must not remain pending');
+})();
+
+console.log('ALL_TESTS_PASSED (11 suites)');

@@ -1131,7 +1131,12 @@
       state.settings.simulationMode = false;
       Engine.reconcileState(state);
 
-      if (addingAnotherChild || !Sync.listProfiles().activeId) {
+      const existingProfile = Sync.listProfiles().list.find(function (p) {
+        return p.scriptUrl && p.scriptUrl === parsed.scriptUrl;
+      });
+      if (existingProfile) {
+        Sync.setActiveProfile(existingProfile.id);
+      } else if (addingAnotherChild || !Sync.listProfiles().activeId) {
         Sync.createNewProfile({
           childName: state.profile.childName || '',
           scriptUrl: parsed.scriptUrl,
@@ -2160,21 +2165,37 @@
   function applyHashSetupIfPresent() {
     if (!window.location.hash || window.location.hash.indexOf('#setup=') === -1) return;
     const parsed = Sync.parseSharePayload(window.location.hash);
-    if (!parsed) return;
-    if (Sync.isValidScriptUrl(parsed.scriptUrl)) {
-      syncCfg.scriptUrl = parsed.scriptUrl;
-      if (parsed.pin) syncCfg.familyPin = parsed.pin;
-      Sync.saveSyncConfig(syncCfg);
-    }
-    if (!state.profile.onboarded) {
-      setOnboardingMode('join');
-      if (parsed.scriptUrl) $('join-link').value = parsed.scriptUrl;
-      if (parsed.pin) $('join-pin').value = parsed.pin;
-      autoJoinOnInit = Boolean(Sync.isValidScriptUrl(parsed.scriptUrl) && /^\d{4}$/.test(parsed.pin || ''));
-    }
     try {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } catch (_) {}
+    if (!parsed || !Sync.isValidScriptUrl(parsed.scriptUrl)) return;
+
+    const existing = Sync.listProfiles().list.find(function (p) {
+      return p.scriptUrl && p.scriptUrl === parsed.scriptUrl;
+    });
+    if (existing) {
+      Sync.setActiveProfile(existing.id);
+      syncCfg = Sync.loadSyncConfig();
+      const loaded = Sync.loadLocalState();
+      state = loaded ? Engine.normalizeState(loaded) : Engine.createDefaultState();
+      if (parsed.pin && /^\d{4}$/.test(parsed.pin) && !syncCfg.familyPin) {
+        syncCfg.familyPin = parsed.pin;
+        Sync.saveSyncConfig(syncCfg);
+      }
+      if (state.profile.onboarded) return;
+    } else if (state.profile.onboarded) {
+      // Another child is already on this device: switch to in-memory add-child onboarding
+      // without touching localStorage so Child #1 stays untouched if cancelled.
+      previousProfileId = Sync.listProfiles().activeId;
+      addingAnotherChild = true;
+      state = Engine.createDefaultState();
+      syncCfg = { scriptUrl: '', familyPin: '', lastSyncedAt: null };
+    }
+
+    setOnboardingMode('join');
+    $('join-link').value = parsed.scriptUrl;
+    $('join-pin').value = (parsed.pin && /^\d{4}$/.test(parsed.pin)) ? parsed.pin : '';
+    autoJoinOnInit = Boolean(Sync.isValidScriptUrl(parsed.scriptUrl) && /^\d{4}$/.test(parsed.pin || ''));
   }
 
   function registerServiceWorker() {
@@ -2198,8 +2219,8 @@
         pullFromCloud(true);
       }
     } else {
-      renderTopbar();
       showView('onboarding');
+      renderTopbar();
       if (autoJoinOnInit) {
         autoJoinOnInit = false;
         performJoinFamily($('join-link').value.trim(), $('join-pin').value.trim());

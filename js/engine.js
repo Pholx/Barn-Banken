@@ -751,6 +751,9 @@
         if (lot.remainingAmount <= 0) {
           lot.bonusStatus = 'forfeited';
           lot.pendingBonus = 0;
+        } else if (lot.pendingBonus <= 0) {
+          lot.bonusStatus = 'none';
+          lot.pendingBonus = 0;
         }
       }
     }

@@ -985,6 +985,7 @@ h2, h3, h4 {
 
 .field-row {
   display: flex;
+  align-items: flex-end;
   gap: 10px;
   flex-wrap: wrap;
 }
@@ -992,6 +993,10 @@ h2, h3, h4 {
 .field-row .field {
   min-width: 90px;
   flex: 1;
+}
+
+.field-row .field.field-date {
+  min-width: 170px;
 }
 
 label {
@@ -1009,6 +1014,7 @@ input[type="time"],
 select {
   width: 100%;
   min-height: 44px;
+  height: 46px;
   padding: 10px 12px;
   border-radius: 12px;
   border: 1.5px solid var(--border);
@@ -1017,12 +1023,62 @@ select {
   font-family: inherit;
   font-size: 1rem;
   font-weight: 600;
+  line-height: 1.25;
+  color-scheme: light;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
 
 input:focus, select:focus {
   outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(14, 124, 123, 0.14);
+}
+
+input[type="date"],
+input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+input[type="date"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+input[type="date"]::-webkit-datetime-edit,
+input[type="time"]::-webkit-datetime-edit,
+input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+input[type="time"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+  color: var(--text);
+  font-family: inherit;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  margin-left: auto;
+  padding: 5px;
+  border-radius: 8px;
+  background-color: var(--bg-accent);
+  opacity: 0.9;
+  transition: background-color 0.15s;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
+  background-color: #bfe6df;
+  opacity: 1;
+}
+
+#set-age-calc {
+  color: var(--primary-dark);
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .btn-row {
