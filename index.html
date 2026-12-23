@@ -21,7 +21,10 @@
       <div class="topbar-brand">
         <button id="btn-back" class="icon-btn hidden" type="button" aria-label="Tillbaka">←</button>
         <div class="brand-text">
-          <h1 id="app-title">Barn-Banken</h1>
+          <div class="title-row">
+            <h1 id="app-title">Barn-Banken</h1>
+            <button id="btn-switch-child" class="child-switch-btn hidden" type="button" title="Byt barn" aria-label="Byt barn">▾</button>
+          </div>
           <span id="sim-badge" class="sim-badge hidden" title="Simulerad testtid aktiv"></span>
         </div>
       </div>
@@ -56,7 +59,11 @@
             <label for="ob-birthdate">Födelsedatum</label>
             <input id="ob-birthdate" type="date" min="2005-01-01" />
           </div>
-          <div class="field">
+          <label class="check-inline">
+            <input id="ob-pin-enabled" type="checkbox" checked />
+            <span>🔒 Använd föräldra-PIN (krävs vid Google Sheets-synk)</span>
+          </label>
+          <div id="ob-pin-field" class="field">
             <label for="ob-pin">Välj föräldra-PIN (4 siffror)</label>
             <input id="ob-pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="••••" required />
           </div>
@@ -322,7 +329,7 @@
       </section>
     </main>
 
-    <footer class="app-footer" aria-label="Appversion">Barn-Banken v11 · Pholx</footer>
+    <footer class="app-footer" aria-label="Appversion">Barn-Banken v13 · Pholx</footer>
 
     <!-- ================= MODAL: EDIT SAVINGS GOAL (NO PIN) ================= -->
     <div id="modal-goal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-goal-title">
@@ -393,15 +400,59 @@
           <button type="button" data-digit="0">0</button>
           <button type="button" data-action="back" class="key-muted">⌫</button>
         </div>
+        <button id="btn-forgot-pin" class="btn btn-ghost btn-sm" type="button">Glömt PIN?</button>
+      </div>
+    </div>
+
+    <!-- ================= MODAL: FORGOT PIN ================= -->
+    <div id="modal-forgot-pin" class="modal-backdrop modal-top hidden" role="dialog" aria-modal="true" aria-labelledby="modal-forgot-title">
+      <div class="modal-sheet transfer-sheet">
+        <div class="modal-head">
+          <h3 id="modal-forgot-title">🔑 Glömt PIN?</h3>
+          <button id="btn-forgot-close" class="icon-btn" type="button" aria-label="Stäng">✕</button>
+        </div>
+
+        <form id="forgot-cloud-box" class="form-stack hidden" autocomplete="off">
+          <p class="muted small-text">Du hittar eller ändrar din <code>FAMILY_PIN</code> i ditt Google Kalkylark: <strong>Tillägg → Apps Script → Projektinställningar (⚙️) → Skriptegenskaper → <code>FAMILY_PIN</code></strong>.</p>
+          <div class="field">
+            <label for="forgot-cloud-pin">Skriv in din <code>FAMILY_PIN</code> (4 siffror)</label>
+            <input id="forgot-cloud-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" />
+          </div>
+          <button id="btn-forgot-cloud-verify" class="btn btn-primary" type="submit">Verifiera mot Google Sheets &amp; lås upp</button>
+        </form>
+
+        <form id="forgot-local-box" class="form-stack hidden" autocomplete="off">
+          <p class="muted small-text"><strong>Vuxenkontroll (endast lokalt läge):</strong> lös ekvationen för att välja en ny PIN utan att förlora saldot.</p>
+          <div class="challenge-box">
+            <strong id="forgot-math-question">Lös för x:</strong>
+            <button id="btn-forgot-new-q" class="btn btn-ghost btn-xs" type="button">🔄 Ny fråga</button>
+          </div>
+          <div class="field">
+            <label for="forgot-math-answer">Svar (x)</label>
+            <input id="forgot-math-answer" type="number" inputmode="numeric" placeholder="T.ex. 14" />
+          </div>
+          <div class="field">
+            <label for="forgot-local-new-pin">Ny 4-siffrig föräldra-PIN</label>
+            <input id="forgot-local-new-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" />
+          </div>
+          <button id="btn-forgot-local-submit" class="btn btn-primary" type="submit">Återställ PIN &amp; lås upp</button>
+        </form>
+
+        <p id="forgot-error" class="form-error hidden"></p>
       </div>
     </div>
 
     <!-- ================= MODAL: PARENT MENU ================= -->
-    <div id="modal-parent" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-parent-title">
+    <div id="modal-parent" class="modal-backdrop modal-pinned-top hidden" role="dialog" aria-modal="true" aria-labelledby="modal-parent-title">
       <div class="modal-sheet parent-sheet">
         <div class="modal-head">
           <h3 id="modal-parent-title">🔓 Föräldrameny</h3>
           <button id="btn-parent-close" class="icon-btn" type="button" aria-label="Stäng och lås">✕</button>
+        </div>
+
+        <div class="parent-profile-bar">
+          <span id="parent-active-child" class="small-text"></span>
+          <button id="btn-parent-profiles" class="btn btn-soft btn-xs" type="button">👶 Byt / lägg till barn</button>
         </div>
 
         <nav class="tabs" role="tablist">
@@ -561,29 +612,35 @@
               <div class="tier-row mt-xs">
                 <span>Upp till</span>
                 <input id="set-t1-cap" type="number" inputmode="numeric" min="1" max="100000" />
-                <span>kr →</span>
+                <span class="tier-arrow">kr →</span>
                 <input id="set-t1-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
                 <span>%</span>
               </div>
               <div class="tier-row">
                 <span>Upp till</span>
                 <input id="set-t2-cap" type="number" inputmode="numeric" min="2" max="100000" />
-                <span>kr →</span>
+                <span class="tier-arrow">kr →</span>
                 <input id="set-t2-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
                 <span>%</span>
               </div>
               <div class="tier-row">
-                <span>Över gränsen</span>
-                <span class="tier-spacer"></span>
-                <span>→</span>
+                <span class="tier-over-label">Över gränsen</span>
+                <span class="tier-arrow">→</span>
                 <input id="set-t3-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" />
                 <span>%</span>
               </div>
             </div>
 
-            <div class="field">
-              <label for="set-new-pin">Byt föräldra-PIN (lämna tomt för att behålla)</label>
-              <input id="set-new-pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="Ny 4-siffrig PIN" />
+            <div class="panel-block inset">
+              <label class="check-inline">
+                <input id="set-pin-enabled" type="checkbox" checked />
+                <span><strong>Använd föräldra-PIN</strong></span>
+              </label>
+              <small id="set-pin-note" class="muted"></small>
+              <div class="field mt-xs">
+                <label for="set-new-pin">Byt föräldra-PIN (lämna tomt för att behålla)</label>
+                <input id="set-new-pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="Ny 4-siffrig PIN" />
+              </div>
             </div>
 
             <button class="btn btn-primary" type="submit">Spara inställningar</button>
@@ -703,7 +760,7 @@
           <input id="chk-reset-understand" type="checkbox" />
           <span><strong>Steg 1:</strong> Jag förstår att saldot i appen nollställs.</span>
         </label>
-        <div class="field">
+        <div id="reset-pin-field" class="field">
           <label for="reset-pin-input"><strong>Steg 2:</strong> Skriv in din 4-siffriga föräldra-PIN</label>
           <input id="reset-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" />
         </div>
@@ -760,6 +817,18 @@
           <button id="btn-copy-codegs" class="btn btn-primary grow" type="button">📋 Kopiera Apps Script-kod (Code.gs)</button>
           <button id="btn-guide-done" class="btn btn-soft" type="button">Stäng</button>
         </div>
+      </div>
+    </div>
+
+    <!-- ================= MODAL: CHILD PROFILES SWITCHER ================= -->
+    <div id="modal-profiles" class="modal-backdrop modal-top hidden" role="dialog" aria-modal="true" aria-labelledby="modal-profiles-title">
+      <div class="modal-sheet transfer-sheet">
+        <div class="modal-head">
+          <h3 id="modal-profiles-title">👶 Välj barn</h3>
+          <button id="btn-profiles-close" class="icon-btn" type="button" aria-label="Stäng">✕</button>
+        </div>
+        <ul id="profiles-list" class="profile-list"></ul>
+        <button id="btn-add-another-child" class="btn btn-primary btn-block mt-xs" type="button">➕ Lägg till / koppla ett barn till</button>
       </div>
     </div>
 

@@ -256,4 +256,14 @@ function assertApprox(actual, expected, eps, msg) {
   assert.strictEqual(s.save.lots[0].depositedAt, ref, 'Future lot clamped back to real now');
 })();
 
-console.log('ALL_TESTS_PASSED (9 suites)');
+// 10. Test adult algebra challenge generator (local-only Forgot PIN check)
+(function testAdultChallenge() {
+  for (let i = 0; i < 50; i++) {
+    const ch = Engine.generateAdultChallenge();
+    assert.strictEqual(ch.a * ch.answer + ch.b, ch.c, 'Equation holds: ax + b = c');
+    assert.ok(ch.answer >= 11 && ch.answer <= 29, 'Expected integer x in [11..29], got ' + ch.answer);
+    assert.ok(ch.question.startsWith('Lös för x: '), 'Expected Swedish prompt');
+  }
+})();
+
+console.log('ALL_TESTS_PASSED (10 suites)');

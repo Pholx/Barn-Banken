@@ -27,7 +27,10 @@
   let selectedPurchaseEmoji = PURCHASE_EMOJIS[0];
   let selectedGoalEmoji = GOAL_EMOJIS[0];
   let pendingTransfer = null; // { dir, amount }
+  let activeAdultChallenge = null;
   let autoJoinOnInit = false;
+  let addingAnotherChild = false;
+  let previousProfileId = null;
   let qrStream = null;
   let qrScanTimer = null;
 
@@ -171,7 +174,7 @@
     ['onboarding', 'home', 'save', 'sorter'].forEach(function (v) {
       $('view-' + v).classList.toggle('hidden', v !== name);
     });
-    const showBack = name === 'save' || name === 'sorter';
+    const showBack = name === 'save' || name === 'sorter' || (name === 'onboarding' && addingAnotherChild);
     $('btn-back').classList.toggle('hidden', !showBack);
     $('btn-parent').classList.toggle('hidden', name === 'onboarding');
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -186,6 +189,8 @@
     } else {
       $('app-title').textContent = 'Barn-Banken' + birthdayCake;
     }
+    const profReg = Sync.listProfiles();
+    $('btn-switch-child').classList.toggle('hidden', currentView === 'onboarding' || profReg.list.length <= 1);
 
     $('btn-sound').textContent = state.settings.soundEnabled ? '🔊' : '🔇';
     AudioFX.setEnabled(state.settings.soundEnabled);
@@ -774,6 +779,9 @@
   }
 
   function populateParentForms() {
+    const childLabel = state.profile.childName ? state.profile.childName.trim() : 'Aktivt barn';
+    $('parent-active-child').textContent = 'Aktiv profil: ' + childLabel;
+
     const schedQuick = state.settings.allowanceSchedule;
     $('lbl-quick-allowance').textContent = schedQuick && schedQuick.enabled
       ? 'Auto · ' + WEEKDAYS_SV[schedQuick.weekday].slice(0, 3) + ' ' + (schedQuick.time || '09:00')
@@ -812,6 +820,20 @@
     $('set-t2-rate').value = tiers[1] ? Math.round(tiers[1].monthlyRate * 1000) / 10 : 5;
     $('set-t3-rate').value = tiers[2] ? Math.round(tiers[2].monthlyRate * 1000) / 10 : 2;
     $('set-new-pin').value = '';
+
+    const hasSheetForPin = Sync.isValidScriptUrl(syncCfg.scriptUrl);
+    const pinCb = $('set-pin-enabled');
+    if (hasSheetForPin) {
+      pinCb.checked = true;
+      pinCb.disabled = true;
+      $('set-pin-note').textContent = 'Alltid aktiv när Google Sheets-synk används.';
+    } else {
+      pinCb.checked = Boolean(state.settings.pinEnabled);
+      pinCb.disabled = false;
+      $('set-pin-note').textContent = pinCb.checked
+        ? 'Skyddar föräldramenyn med din 4-siffriga PIN.'
+        : 'PIN är avstängd — föräldramenyn öppnas direkt i lokalt läge.';
+    }
 
     // Sync & Simulator (hard-disabled when Google Sheets is connected or not opted in)
     $('sync-script-url').value = syncCfg.scriptUrl || '';
@@ -855,6 +877,8 @@
       $('reset-local-backup-wrap').classList.remove('hidden');
     }
 
+    const needPin = Boolean(state.settings.pinEnabled) || Sync.isValidScriptUrl(syncCfg.scriptUrl);
+    $('reset-pin-field').classList.toggle('hidden', !needPin);
     $('chk-reset-backup').checked = true;
     $('chk-reset-understand').checked = false;
     $('reset-pin-input').value = '';
@@ -865,8 +889,78 @@
   }
 
   function updateResetConfirmButton() {
-    const ok = $('chk-reset-understand').checked && /^\d{4}$/.test($('reset-pin-input').value.trim());
+    const needPin = Boolean(state.settings.pinEnabled) || Sync.isValidScriptUrl(syncCfg.scriptUrl);
+    const ok = $('chk-reset-understand').checked && (!needPin || /^\d{4}$/.test($('reset-pin-input').value.trim()));
     $('btn-reset-confirm').disabled = !ok;
+  }
+
+  function refreshAdultChallenge() {
+    activeAdultChallenge = Engine.generateAdultChallenge();
+    $('forgot-math-question').textContent = activeAdultChallenge.question;
+    $('forgot-math-answer').value = '';
+  }
+
+  function openProfilesModal() {
+    const reg = Sync.listProfiles();
+    const listEl = $('profiles-list');
+    if (reg.list.length === 0) {
+      listEl.innerHTML = '<li class="muted small-text">Inga sparade barn ännu.</li>';
+    } else {
+      listEl.innerHTML = reg.list.map(function (p) {
+        const isActive = p.id === reg.activeId;
+        const icon = Sync.isValidScriptUrl(p.scriptUrl) ? '☁️' : '📱';
+        const nm = p.childName || 'Barn';
+        return (
+          '<li>' +
+            '<button type="button" class="profile-item' + (isActive ? ' active' : '') + '" data-pid="' + esc(p.id) + '">' +
+              '<span>' + icon + ' ' + esc(nm) + '</span>' +
+              '<span>' + (isActive ? 'Aktiv ✓' : 'Byt →') + '</span>' +
+            '</button>' +
+          '</li>'
+        );
+      }).join('');
+    }
+    $('modal-profiles').classList.remove('hidden');
+    AudioFX.playClick();
+  }
+
+  function switchToProfile(id) {
+    if (!Sync.setActiveProfile(id)) return;
+    addingAnotherChild = false;
+    previousProfileId = null;
+    syncCfg = Sync.loadSyncConfig();
+    const saved = Sync.loadLocalState();
+    state = saved ? Engine.normalizeState(saved) : Engine.createDefaultState();
+    if (state.profile.onboarded) {
+      Engine.reconcileState(state);
+      Sync.saveLocalState(state);
+      showView('home');
+    } else {
+      showView('onboarding');
+    }
+    parentUnlocked = false;
+    $('modal-profiles').classList.add('hidden');
+    $('modal-parent').classList.add('hidden');
+    renderAll();
+    if (state.profile.onboarded && Sync.isValidScriptUrl(syncCfg.scriptUrl) && syncCfg.familyPin) {
+      pullFromCloud(true);
+    }
+  }
+
+  function openForgotPinModal() {
+    $('modal-pin').classList.add('hidden');
+    $('forgot-error').classList.add('hidden');
+    const hasSheet = Sync.isValidScriptUrl(syncCfg.scriptUrl);
+    $('forgot-cloud-box').classList.toggle('hidden', !hasSheet);
+    $('forgot-local-box').classList.toggle('hidden', hasSheet);
+    if (hasSheet) {
+      $('forgot-cloud-pin').value = '';
+    } else {
+      $('forgot-local-new-pin').value = '';
+      refreshAdultChallenge();
+    }
+    $('modal-forgot-pin').classList.remove('hidden');
+    AudioFX.playClick();
   }
 
   function updatePurchaseWarning() {
@@ -1036,6 +1130,17 @@
       state = Engine.normalizeState(data.state);
       state.settings.simulationMode = false;
       Engine.reconcileState(state);
+
+      if (addingAnotherChild || !Sync.listProfiles().activeId) {
+        Sync.createNewProfile({
+          childName: state.profile.childName || '',
+          scriptUrl: parsed.scriptUrl,
+          familyPin: pin,
+          lastSyncedAt: Date.now()
+        });
+      }
+      addingAnotherChild = false;
+      previousProfileId = null;
       syncCfg = Sync.saveSyncConfig({
         scriptUrl: parsed.scriptUrl,
         familyPin: pin,
@@ -1190,11 +1295,50 @@
   function bindEvents() {
     // Topbar
     $('btn-back').addEventListener('click', function () {
+      if (currentView === 'onboarding' && addingAnotherChild) {
+        stopQrScanner();
+        addingAnotherChild = false;
+        if (previousProfileId) {
+          switchToProfile(previousProfileId);
+        }
+        return;
+      }
       if (currentView === 'sorter' && !sorter.committed && sorter.history.length > 0) {
         if (!confirm('Vill du avbryta sorteringen? Inga pengar läggs till ännu.')) return;
       }
       showView('home');
       renderHome();
+    });
+
+    $('btn-switch-child').addEventListener('click', openProfilesModal);
+    $('btn-parent-profiles').addEventListener('click', openProfilesModal);
+    $('btn-profiles-close').addEventListener('click', function () {
+      $('modal-profiles').classList.add('hidden');
+    });
+    $('modal-profiles').addEventListener('click', function (e) {
+      if (e.target === $('modal-profiles')) $('modal-profiles').classList.add('hidden');
+    });
+    $('profiles-list').addEventListener('click', function (e) {
+      const btn = e.target.closest('.profile-item');
+      if (!btn) return;
+      switchToProfile(btn.dataset.pid);
+    });
+    $('btn-add-another-child').addEventListener('click', function () {
+      previousProfileId = Sync.listProfiles().activeId;
+      addingAnotherChild = true;
+      parentUnlocked = false;
+      $('modal-profiles').classList.add('hidden');
+      $('modal-parent').classList.add('hidden');
+      syncCfg = { scriptUrl: '', familyPin: '', lastSyncedAt: null };
+      state = Engine.createDefaultState();
+      $('ob-name').value = '';
+      $('ob-birthdate').value = '';
+      $('ob-pin').value = '';
+      $('join-link').value = '';
+      $('join-pin').value = '';
+      setOnboardingMode('new');
+      renderTopbar();
+      showView('onboarding');
     });
 
     $('btn-sound').addEventListener('click', function () {
@@ -1213,7 +1357,14 @@
       }
     });
 
-    $('btn-parent').addEventListener('click', openPinModal);
+    $('btn-parent').addEventListener('click', function () {
+      if (!state.settings.pinEnabled && !Sync.isValidScriptUrl(syncCfg.scriptUrl)) {
+        parentUnlocked = true;
+        openParentMenu();
+      } else {
+        openPinModal();
+      }
+    });
 
     // Home navigation
     $('card-save-nav').addEventListener('click', function () {
@@ -1304,6 +1455,13 @@
       await performJoinFamily($('join-link').value.trim(), $('join-pin').value.trim());
     });
 
+    // Toggle optional PIN field in onboarding
+    $('ob-pin-enabled').addEventListener('change', function () {
+      const enabled = $('ob-pin-enabled').checked;
+      $('ob-pin-field').classList.toggle('hidden', !enabled);
+      $('ob-pin').required = enabled;
+    });
+
     // Onboarding submit (new child only)
     $('form-onboarding').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -1311,6 +1469,7 @@
       errEl.classList.add('hidden');
       const name = $('ob-name').value.trim();
       const birthDate = $('ob-birthdate').value.trim();
+      const pinEnabled = $('ob-pin-enabled').checked;
       const pin = $('ob-pin').value.trim();
       const allowance = Math.max(1, Math.round(Number($('ob-allowance').value) || 30));
       const weekday = Number($('ob-weekday').value);
@@ -1322,16 +1481,27 @@
         errEl.classList.remove('hidden');
         return;
       }
-      if (!/^\d{4}$/.test(pin)) {
+      if (pinEnabled && !/^\d{4}$/.test(pin)) {
         errEl.textContent = 'PIN-koden måste vara exakt 4 siffror.';
         errEl.classList.remove('hidden');
         return;
       }
 
+      if (addingAnotherChild || !Sync.listProfiles().activeId) {
+        Sync.createNewProfile({
+          childName: name,
+          scriptUrl: '',
+          familyPin: pinEnabled ? pin : ''
+        });
+      }
+      addingAnotherChild = false;
+      previousProfileId = null;
+
       state.profile.childName = name;
       state.profile.birthDate = birthDate;
       state.profile.onboarded = true;
-      state.settings.pinHash = Engine.hashPin(pin);
+      state.settings.pinEnabled = pinEnabled;
+      state.settings.pinHash = pinEnabled ? Engine.hashPin(pin) : '';
       state.settings.simulationMode = wantSim;
       state.settings.weeklyAllowance = allowance;
       state.settings.allowanceSchedule.enabled = true;
@@ -1340,7 +1510,7 @@
       state.save.lastInterestDate = Engine.getEffectiveNow(state);
       Engine.initializeScheduleAnchor(state);
 
-      syncCfg.familyPin = pin;
+      syncCfg.familyPin = pinEnabled ? pin : '';
       Sync.saveSyncConfig(syncCfg);
       persistState(false);
       AudioFX.playHatch();
@@ -1475,8 +1645,95 @@
         updatePinDots();
       }
     });
+    // Forgot PIN modal
+    $('btn-forgot-pin').addEventListener('click', openForgotPinModal);
+    $('btn-forgot-close').addEventListener('click', function () {
+      $('modal-forgot-pin').classList.add('hidden');
+    });
+    $('modal-forgot-pin').addEventListener('click', function (e) {
+      if (e.target === $('modal-forgot-pin')) $('modal-forgot-pin').classList.add('hidden');
+    });
+    $('btn-forgot-new-q').addEventListener('click', function () {
+      refreshAdultChallenge();
+      AudioFX.playClick();
+    });
+    $('forgot-cloud-box').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const errEl = $('forgot-error');
+      errEl.classList.add('hidden');
+      const candidate = $('forgot-cloud-pin').value.trim();
+      if (!/^\d{4}$/.test(candidate)) {
+        errEl.textContent = 'Skriv in 4 siffror.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const btn = $('btn-forgot-cloud-verify');
+      btn.disabled = true;
+      btn.textContent = 'Verifierar…';
+      try {
+        const remote = await Sync.pullFromRemote(syncCfg.scriptUrl, candidate);
+        if (remote && remote.state && (remote.state.updatedAt || 0) > (state.updatedAt || 0)) {
+          state = Engine.normalizeState(remote.state);
+          Engine.reconcileState(state);
+        }
+        state.settings.pinEnabled = true;
+        state.settings.pinHash = Engine.hashPin(candidate);
+        state.updatedAt = Date.now();
+        syncCfg.familyPin = candidate;
+        Sync.saveSyncConfig(syncCfg);
+        persistState(true);
+        $('modal-forgot-pin').classList.add('hidden');
+        parentUnlocked = true;
+        openParentMenu();
+        showToast('PIN verifierad och uppdaterad!');
+      } catch (err) {
+        errEl.textContent = err.message || 'Fel FAMILY_PIN mot Google Sheets.';
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Verifiera mot Google Sheets & lås upp';
+      }
+    });
+    $('forgot-local-box').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const errEl = $('forgot-error');
+      errEl.classList.add('hidden');
+      if (Sync.isValidScriptUrl(syncCfg.scriptUrl)) return;
+      const ans = parseInt($('forgot-math-answer').value.trim(), 10);
+      const newPin = $('forgot-local-new-pin').value.trim();
+      if (!activeAdultChallenge || Number.isNaN(ans) || ans !== activeAdultChallenge.answer) {
+        errEl.textContent = 'Fel svar — ny fråga genererad.';
+        errEl.classList.remove('hidden');
+        refreshAdultChallenge();
+        return;
+      }
+      if (!/^\d{4}$/.test(newPin)) {
+        errEl.textContent = 'Ny PIN måste vara exakt 4 siffror.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      state.settings.pinEnabled = true;
+      state.settings.pinHash = Engine.hashPin(newPin);
+      state.updatedAt = Date.now();
+      syncCfg.familyPin = newPin;
+      Sync.saveSyncConfig(syncCfg);
+      persistState(false);
+      $('modal-forgot-pin').classList.add('hidden');
+      parentUnlocked = true;
+      openParentMenu();
+      showToast('Ny PIN sparad!');
+    });
+
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        if (!$('modal-profiles').classList.contains('hidden')) {
+          $('modal-profiles').classList.add('hidden');
+          return;
+        }
+        if (!$('modal-forgot-pin').classList.contains('hidden')) {
+          $('modal-forgot-pin').classList.add('hidden');
+          return;
+        }
         if (!$('modal-sheets-guide').classList.contains('hidden')) {
           $('modal-sheets-guide').classList.add('hidden');
           return;
@@ -1680,6 +1937,13 @@
         Sync.saveSyncConfig(syncCfg);
         $('set-new-pin').value = '';
       }
+      const hasSheetNow = Sync.isValidScriptUrl(syncCfg.scriptUrl);
+      const wantPinEnabled = hasSheetNow ? true : $('set-pin-enabled').checked;
+      if (wantPinEnabled && !state.settings.pinHash) {
+        showToast('Skriv in en 4-siffrig PIN för att aktivera PIN-skydd.');
+        return;
+      }
+      state.settings.pinEnabled = wantPinEnabled;
 
       state.updatedAt = Date.now();
       persistState(true);
@@ -1743,6 +2007,10 @@
       }
       if (!Sync.isValidScriptUrl(url)) {
         showToast('URL:en ska sluta på /exec från script.google.com.');
+        return;
+      }
+      if (!state.settings.pinEnabled || !/^\d{4}$/.test(syncCfg.familyPin || '')) {
+        showToast('Aktivera en 4-siffrig föräldra-PIN i Inställningar innan du kopplar Google Sheets.');
         return;
       }
       syncCfg.scriptUrl = url;
@@ -1836,8 +2104,9 @@
     $('btn-reset-confirm').addEventListener('click', async function () {
       const errEl = $('reset-error');
       errEl.classList.add('hidden');
+      const needPin = Boolean(state.settings.pinEnabled) || Sync.isValidScriptUrl(syncCfg.scriptUrl);
       const pin = $('reset-pin-input').value.trim();
-      if (Engine.hashPin(pin) !== state.settings.pinHash) {
+      if (needPin && Engine.hashPin(pin) !== state.settings.pinHash) {
         errEl.textContent = 'Fel föräldra-PIN. Försök igen.';
         errEl.classList.remove('hidden');
         return;
@@ -1864,12 +2133,19 @@
         Sync.exportJsonBackup(state);
       }
 
-      Sync.clearLocalAll();
+      const removed = Sync.removeActiveProfile();
       syncCfg = Sync.loadSyncConfig();
-      state = Engine.createDefaultState();
+      const nextSaved = Sync.loadLocalState();
+      state = nextSaved ? Engine.normalizeState(nextSaved) : Engine.createDefaultState();
       parentUnlocked = false;
       $('modal-reset-confirm').classList.add('hidden');
       $('modal-parent').classList.add('hidden');
+      if (removed.remaining > 0 && state.profile.onboarded) {
+        Engine.reconcileState(state);
+        showView('home');
+      } else {
+        showView('onboarding');
+      }
       renderAll();
       showToast(archiveMsg, 4000);
     });

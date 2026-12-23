@@ -9,10 +9,142 @@
 
   const STATE_KEY = 'barn_banken_state_v1';
   const SYNC_KEY = 'barn_banken_sync_cfg_v1';
+  const PROFILES_KEY = 'barn_banken_profiles_v1';
+  const STATE_PREFIX = 'barn_banken_state_';
+
+  function makeProfileId() {
+    return 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+
+  function readProfilesRaw() {
+    try {
+      const raw = root.localStorage.getItem(PROFILES_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && Array.isArray(parsed.list)) {
+        return {
+          activeId: typeof parsed.activeId === 'string' ? parsed.activeId : null,
+          list: parsed.list
+        };
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeProfilesRaw(reg) {
+    try {
+      root.localStorage.setItem(PROFILES_KEY, JSON.stringify(reg));
+    } catch (_) {}
+  }
+
+  function ensureProfilesInit() {
+    let reg = readProfilesRaw();
+    if (reg) return reg;
+
+    reg = { activeId: null, list: [] };
+    // Automatic zero-loss migration from legacy single-child keys
+    try {
+      const legacyStateRaw = root.localStorage.getItem(STATE_KEY);
+      const legacySyncRaw = root.localStorage.getItem(SYNC_KEY);
+      if (legacyStateRaw) {
+        const legacyState = JSON.parse(legacyStateRaw);
+        const legacySync = legacySyncRaw ? JSON.parse(legacySyncRaw) : {};
+        const pid = 'p_legacy';
+        root.localStorage.setItem(STATE_PREFIX + pid, legacyStateRaw);
+        reg.activeId = pid;
+        reg.list.push({
+          id: pid,
+          childName: (legacyState && legacyState.profile && legacyState.profile.childName) ? String(legacyState.profile.childName) : '',
+          scriptUrl: (legacySync && typeof legacySync.scriptUrl === 'string') ? legacySync.scriptUrl.trim() : '',
+          familyPin: (legacySync && typeof legacySync.familyPin === 'string') ? legacySync.familyPin : '',
+          lastSyncedAt: (legacySync && typeof legacySync.lastSyncedAt === 'number') ? legacySync.lastSyncedAt : null
+        });
+      }
+    } catch (_) {}
+
+    writeProfilesRaw(reg);
+    return reg;
+  }
+
+  function listProfiles() {
+    const reg = ensureProfilesInit();
+    return {
+      activeId: reg.activeId,
+      list: reg.list.map(function (p) { return Object.assign({}, p); })
+    };
+  }
+
+  function getActiveProfileEntry() {
+    const reg = ensureProfilesInit();
+    if (!reg.activeId) return null;
+    return reg.list.find(function (p) { return p.id === reg.activeId; }) || null;
+  }
+
+  function setActiveProfile(id) {
+    const reg = ensureProfilesInit();
+    const exists = reg.list.some(function (p) { return p.id === id; });
+    if (!exists) return false;
+    reg.activeId = id;
+    writeProfilesRaw(reg);
+    return true;
+  }
+
+  function createNewProfile(meta) {
+    const reg = ensureProfilesInit();
+    const m = meta || {};
+    const entry = {
+      id: makeProfileId(),
+      childName: String(m.childName || ''),
+      scriptUrl: String(m.scriptUrl || '').trim(),
+      familyPin: String(m.familyPin || ''),
+      lastSyncedAt: typeof m.lastSyncedAt === 'number' ? m.lastSyncedAt : null
+    };
+    reg.list.push(entry);
+    reg.activeId = entry.id;
+    writeProfilesRaw(reg);
+    return Object.assign({}, entry);
+  }
+
+  function updateActiveProfileMeta(partial) {
+    const reg = ensureProfilesInit();
+    const idx = reg.list.findIndex(function (p) { return p.id === reg.activeId; });
+    if (idx === -1) return null;
+    const cur = reg.list[idx];
+    if (typeof partial.childName === 'string') cur.childName = partial.childName;
+    if (typeof partial.scriptUrl === 'string') cur.scriptUrl = partial.scriptUrl.trim();
+    if (typeof partial.familyPin === 'string') cur.familyPin = partial.familyPin;
+    if (typeof partial.lastSyncedAt === 'number' || partial.lastSyncedAt === null) {
+      cur.lastSyncedAt = partial.lastSyncedAt;
+    }
+    writeProfilesRaw(reg);
+    return Object.assign({}, cur);
+  }
+
+  function removeActiveProfile() {
+    const reg = ensureProfilesInit();
+    if (!reg.activeId) return { remaining: 0, activeId: null };
+    const oldId = reg.activeId;
+    try {
+      root.localStorage.removeItem(STATE_PREFIX + oldId);
+    } catch (_) {}
+    reg.list = reg.list.filter(function (p) { return p.id !== oldId; });
+    reg.activeId = reg.list.length > 0 ? reg.list[0].id : null;
+    writeProfilesRaw(reg);
+    if (reg.list.length === 0) {
+      try {
+        root.localStorage.removeItem(STATE_KEY);
+        root.localStorage.removeItem(SYNC_KEY);
+      } catch (_) {}
+    }
+    return { remaining: reg.list.length, activeId: reg.activeId };
+  }
 
   function loadLocalState() {
     try {
-      const raw = root.localStorage.getItem(STATE_KEY);
+      const entry = getActiveProfileEntry();
+      if (!entry) return null;
+      const raw = root.localStorage.getItem(STATE_PREFIX + entry.id);
       return raw ? JSON.parse(raw) : null;
     } catch (_) {
       return null;
@@ -21,7 +153,17 @@
 
   function saveLocalState(state) {
     try {
-      root.localStorage.setItem(STATE_KEY, JSON.stringify(state));
+      let reg = ensureProfilesInit();
+      let entry = reg.list.find(function (p) { return p.id === reg.activeId; });
+      if (!entry) {
+        const created = createNewProfile({
+          childName: (state && state.profile && state.profile.childName) || ''
+        });
+        entry = created;
+      } else if (state && state.profile && typeof state.profile.childName === 'string' && entry.childName !== state.profile.childName) {
+        updateActiveProfileMeta({ childName: state.profile.childName });
+      }
+      root.localStorage.setItem(STATE_PREFIX + entry.id, JSON.stringify(state));
       return true;
     } catch (_) {
       return false;
@@ -29,38 +171,32 @@
   }
 
   function clearLocalAll() {
-    try {
-      root.localStorage.removeItem(STATE_KEY);
-      root.localStorage.removeItem(SYNC_KEY);
-    } catch (_) {}
+    return removeActiveProfile();
   }
 
   function loadSyncConfig() {
-    try {
-      const raw = root.localStorage.getItem(SYNC_KEY);
-      const parsed = raw ? JSON.parse(raw) : null;
-      return {
-        scriptUrl: parsed && typeof parsed.scriptUrl === 'string' ? parsed.scriptUrl.trim() : '',
-        familyPin: parsed && typeof parsed.familyPin === 'string' ? parsed.familyPin : '',
-        lastSyncedAt: parsed && typeof parsed.lastSyncedAt === 'number' ? parsed.lastSyncedAt : null
-      };
-    } catch (_) {
-      return { scriptUrl: '', familyPin: '', lastSyncedAt: null };
-    }
+    const entry = getActiveProfileEntry();
+    if (!entry) return { scriptUrl: '', familyPin: '', lastSyncedAt: null };
+    return {
+      scriptUrl: typeof entry.scriptUrl === 'string' ? entry.scriptUrl.trim() : '',
+      familyPin: typeof entry.familyPin === 'string' ? entry.familyPin : '',
+      lastSyncedAt: typeof entry.lastSyncedAt === 'number' ? entry.lastSyncedAt : null
+    };
   }
 
   function saveSyncConfig(cfg) {
-    try {
-      const clean = {
-        scriptUrl: String(cfg.scriptUrl || '').trim(),
-        familyPin: String(cfg.familyPin || ''),
-        lastSyncedAt: typeof cfg.lastSyncedAt === 'number' ? cfg.lastSyncedAt : null
-      };
-      root.localStorage.setItem(SYNC_KEY, JSON.stringify(clean));
-      return clean;
-    } catch (_) {
-      return cfg;
+    const clean = {
+      scriptUrl: String(cfg.scriptUrl || '').trim(),
+      familyPin: String(cfg.familyPin || ''),
+      lastSyncedAt: typeof cfg.lastSyncedAt === 'number' ? cfg.lastSyncedAt : null
+    };
+    const entry = getActiveProfileEntry();
+    if (!entry) {
+      createNewProfile(clean);
+    } else {
+      updateActiveProfileMeta(clean);
     }
+    return clean;
   }
 
   function isValidScriptUrl(url) {
@@ -228,6 +364,12 @@
   root.BarnBankenSync = {
     STATE_KEY,
     SYNC_KEY,
+    PROFILES_KEY,
+    listProfiles,
+    setActiveProfile,
+    createNewProfile,
+    updateActiveProfileMeta,
+    removeActiveProfile,
     loadLocalState,
     saveLocalState,
     clearLocalAll,

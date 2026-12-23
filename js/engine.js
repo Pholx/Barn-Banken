@@ -130,6 +130,24 @@
     return state;
   }
 
+  /**
+   * Generate a linear equation ax + b = c with an integer solution x in [11..29].
+   * Used strictly as a local-only adult check when forgetting a local PIN (disabled when Google Sheets is connected).
+   */
+  function generateAdultChallenge() {
+    const a = Math.floor(Math.random() * 7) + 3;    // 3..9
+    const x = Math.floor(Math.random() * 19) + 11;  // 11..29
+    const b = Math.floor(Math.random() * 35) + 13;  // 13..47
+    const c = a * x + b;
+    return {
+      a: a,
+      b: b,
+      c: c,
+      answer: x,
+      question: 'Lös för x: ' + a + 'x + ' + b + ' = ' + c
+    };
+  }
+
   function getEffectiveNow(state, realNow) {
     const base = typeof realNow === 'number' ? realNow : Date.now();
     const offsetDays = Number(state && state.simulatedOffsetDays) || 0;
@@ -196,6 +214,7 @@
       },
       settings: {
         pinHash: '',
+        pinEnabled: true,
         soundEnabled: true,
         simulationMode: false,
         weeklyAllowance: DEFAULT_WEEKLY_ALLOWANCE,
@@ -268,6 +287,7 @@
     if (!Number.isFinite(merged.settings.bonusRate)) merged.settings.bonusRate = DEFAULT_BONUS_RATE;
     merged.settings.bonusMaturityDays = Math.max(1, toInt(merged.settings.bonusMaturityDays, DEFAULT_BONUS_MATURITY_DAYS));
     merged.settings.simulationMode = Boolean(merged.settings.simulationMode);
+    if (typeof merged.settings.pinEnabled !== 'boolean') merged.settings.pinEnabled = true;
     if (typeof merged.profile.birthDate !== 'string') merged.profile.birthDate = '';
 
     merged.save.ownSavings = Math.max(0, toInt(merged.save.ownSavings, 0));
@@ -841,6 +861,7 @@
     normalizeState,
     normalizeTiers,
     hashPin,
+    generateAdultChallenge,
     getAgeYears,
     isBirthdayToday,
     resetSimulatedTime,

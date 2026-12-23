@@ -1080,6 +1080,83 @@ input:focus, select:focus {
   gap: 12px;
 }
 
+.modal-backdrop.modal-pinned-top {
+  align-items: flex-start;
+  padding-top: max(16px, env(safe-area-inset-top));
+}
+
+.parent-sheet {
+  max-height: calc(100vh - 32px);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.child-switch-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--primary-dark);
+  border-radius: 999px;
+  width: 26px;
+  height: 26px;
+  font-size: 0.9rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.parent-profile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 7px 10px;
+}
+
+.profile-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-item {
+  width: 100%;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.98rem;
+  font-weight: 800;
+  text-align: left;
+}
+
+.profile-item.active {
+  border-color: var(--primary);
+  background: var(--bg-accent);
+  color: var(--primary-dark);
+}
+
 .modal-head {
   display: flex;
   align-items: center;
@@ -1323,7 +1400,8 @@ input:focus, select:focus {
 }
 
 .tier-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 60px 72px 34px 66px 16px;
   align-items: center;
   gap: 6px;
   font-size: 0.84rem;
@@ -1331,13 +1409,17 @@ input:focus, select:focus {
 }
 
 .tier-row input {
-  width: 72px;
+  width: 100%;
   padding: 6px 8px;
   font-size: 0.9rem;
 }
 
-.tier-spacer {
-  flex: 1;
+.tier-over-label {
+  grid-column: 1 / 3;
+}
+
+.tier-arrow {
+  text-align: right;
 }
 
 .check-inline {
@@ -1558,6 +1640,25 @@ input:focus, select:focus {
   font-weight: 700;
   text-align: center;
   line-height: 1.35;
+}
+
+.challenge-box {
+  background: var(--interest-bg);
+  border: 1.5px solid #c9bcff;
+  color: #2f1b7a;
+  border-radius: var(--radius-sm);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.challenge-box strong {
+  font-size: 1.2rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
 }
 
 .app-footer {
