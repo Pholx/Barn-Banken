@@ -2,6 +2,8 @@
 
 A playful, offline-first Progressive Web App (PWA) built as a digital piggy bank for young children in a cashless world. No frameworks, no external CDNs, no tracking, and zero hardcoded personal data.
 
+**Live App (PWA):** https://pholx.github.io/Barn-Banken/
+
 > Note: The app interface is in **Swedish** because it is designed for young Swedish-speaking children.
 
 ## Features

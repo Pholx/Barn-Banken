@@ -27,6 +27,9 @@
   let selectedPurchaseEmoji = PURCHASE_EMOJIS[0];
   let selectedGoalEmoji = GOAL_EMOJIS[0];
   let pendingTransfer = null; // { dir, amount }
+  let autoJoinOnInit = false;
+  let qrStream = null;
+  let qrScanTimer = null;
 
   // Active coin sorter session
   let sorter = {
@@ -129,7 +132,7 @@
     }
   }
 
-  async function pullFromCloud(silent) {
+  async function pullFromCloud(silent, force) {
     if (!Sync.isValidScriptUrl(syncCfg.scriptUrl) || !syncCfg.familyPin) {
       setSyncPill('local', 'Lokal');
       return false;
@@ -141,7 +144,7 @@
         const remoteState = Engine.normalizeState(data.state);
         const localTs = state ? (state.updatedAt || 0) : 0;
         const remoteTs = remoteState.updatedAt || 0;
-        if (!silent || remoteTs >= localTs) {
+        if (force || !silent || remoteTs >= localTs) {
           state = remoteState;
           Engine.reconcileState(state);
           Sync.saveLocalState(state);
@@ -922,8 +925,138 @@
         pin: syncCfg.familyPin
       });
       box.innerHTML = QR.toSvg(link, { size: 200, margin: 4 });
+      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        box.innerHTML += '<div class="qr-local-warn">⚠️ Du kör på localhost — öppna via GitHub Pages innan du skannar QR-koden med mobilen (eller klistra in Apps Script-URL:en direkt).</div>';
+      }
     } catch (err) {
       box.innerHTML = '<span class="muted small-text">Länken är för lång för QR-kod. Använd kopiera-knappen nedan.</span>';
+    }
+  }
+
+  function setOnboardingMode(mode) {
+    const isJoin = mode === 'join';
+    $('btn-ob-mode-new').classList.toggle('active', !isJoin);
+    $('btn-ob-mode-new').setAttribute('aria-selected', String(!isJoin));
+    $('btn-ob-mode-join').classList.toggle('active', isJoin);
+    $('btn-ob-mode-join').setAttribute('aria-selected', String(isJoin));
+    $('form-onboarding').classList.toggle('hidden', isJoin);
+    $('form-onboarding-join').classList.toggle('hidden', !isJoin);
+    if (!isJoin) stopQrScanner();
+  }
+
+  function stopQrScanner() {
+    clearTimeout(qrScanTimer);
+    qrScanTimer = null;
+    if (qrStream) {
+      qrStream.getTracks().forEach(function (t) { t.stop(); });
+      qrStream = null;
+    }
+    const video = $('qr-video');
+    if (video) video.srcObject = null;
+    const box = $('qr-scanner-box');
+    if (box) box.classList.add('hidden');
+  }
+
+  async function startQrScanner() {
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast('Skanna QR-koden med mobilens vanliga kamera-app, eller klistra in delningslänken.', 3800);
+      return;
+    }
+    try {
+      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      qrStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      const video = $('qr-video');
+      video.srcObject = qrStream;
+      await video.play();
+      $('qr-scanner-box').classList.remove('hidden');
+
+      async function scanFrame() {
+        if (!qrStream) return;
+        try {
+          const codes = await detector.detect(video);
+          if (codes && codes.length > 0 && codes[0].rawValue) {
+            const raw = codes[0].rawValue.trim();
+            const parsed = Sync.parseSharePayload(raw);
+            if (parsed && Sync.isValidScriptUrl(parsed.scriptUrl)) {
+              $('join-link').value = parsed.scriptUrl;
+              if (parsed.pin && /^\d{4}$/.test(parsed.pin)) {
+                $('join-pin').value = parsed.pin;
+              }
+            } else {
+              $('join-link').value = raw;
+            }
+            stopQrScanner();
+            AudioFX.playCoin();
+            showToast('QR-kod läst!');
+            return;
+          }
+        } catch (_) {}
+        qrScanTimer = setTimeout(scanFrame, 260);
+      }
+      scanFrame();
+    } catch (_) {
+      stopQrScanner();
+      showToast('Kunde inte öppna kameran. Klistra in delningslänken manuellt.');
+    }
+  }
+
+  async function performJoinFamily(rawLink, rawPin) {
+    const errEl = $('join-error');
+    const submitBtn = $('btn-join-submit');
+    errEl.classList.add('hidden');
+
+    const parsed = Sync.parseSharePayload(rawLink);
+    if (!parsed || !Sync.isValidScriptUrl(parsed.scriptUrl)) {
+      errEl.textContent = 'Ogiltig delningslänk eller Apps Script-URL (ska sluta på /exec).';
+      errEl.classList.remove('hidden');
+      return false;
+    }
+    const pin = (rawPin && /^\d{4}$/.test(rawPin)) ? rawPin : (parsed.pin || '');
+    if (!/^\d{4}$/.test(pin)) {
+      errEl.textContent = 'Skriv in din 4-siffriga föräldra-PIN.';
+      errEl.classList.remove('hidden');
+      return false;
+    }
+
+    stopQrScanner();
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Hämtar från Google Sheets…';
+
+    try {
+      const data = await Sync.pullFromRemote(parsed.scriptUrl, pin);
+      if (!data.state || !data.state.profile || !data.state.profile.onboarded) {
+        errEl.textContent = "Hittade inget sparat barn i detta Google Kalkylark ännu. Kontrollera att du tryckt 'Spara & synka' på första enheten.";
+        errEl.classList.remove('hidden');
+        return false;
+      }
+
+      state = Engine.normalizeState(data.state);
+      state.settings.simulationMode = false;
+      Engine.reconcileState(state);
+      syncCfg = Sync.saveSyncConfig({
+        scriptUrl: parsed.scriptUrl,
+        familyPin: pin,
+        lastSyncedAt: Date.now()
+      });
+      Sync.saveLocalState(state);
+
+      AudioFX.playHatch();
+      showView('home');
+      renderAll();
+      const childLabel = state.profile.childName ? state.profile.childName.trim() : 'Barn';
+      const suffix = /s$/i.test(childLabel) ? '' : 's';
+      showToast('Kopplad till ' + childLabel + suffix + ' Barn-Banken!');
+      return true;
+    } catch (err) {
+      errEl.textContent = err.message || 'Kunde inte hämta data från Google Sheets.';
+      errEl.classList.remove('hidden');
+      return false;
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Hämta barnets saldo →';
     }
   }
 
@@ -1153,8 +1286,26 @@
       }
     });
 
-    // Onboarding submit
-    $('form-onboarding').addEventListener('submit', async function (e) {
+    // Onboarding mode switcher & QR scanner
+    $('btn-ob-mode-new').addEventListener('click', function () {
+      setOnboardingMode('new');
+      AudioFX.playClick();
+    });
+    $('btn-ob-mode-join').addEventListener('click', function () {
+      setOnboardingMode('join');
+      AudioFX.playClick();
+    });
+    $('btn-scan-qr').addEventListener('click', startQrScanner);
+    $('btn-scan-stop').addEventListener('click', stopQrScanner);
+
+    // Join existing child submit (pull-only, never overwrites remote!)
+    $('form-onboarding-join').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      await performJoinFamily($('join-link').value.trim(), $('join-pin').value.trim());
+    });
+
+    // Onboarding submit (new child only)
+    $('form-onboarding').addEventListener('submit', function (e) {
       e.preventDefault();
       const errEl = $('ob-error');
       errEl.classList.add('hidden');
@@ -1164,7 +1315,6 @@
       const allowance = Math.max(1, Math.round(Number($('ob-allowance').value) || 30));
       const weekday = Number($('ob-weekday').value);
       const time = $('ob-time').value || '09:00';
-      const shareRaw = $('ob-share-link').value.trim();
       const wantSim = $('ob-sim-mode').checked;
 
       if (!name) {
@@ -1178,14 +1328,11 @@
         return;
       }
 
-      const parsedShare = shareRaw ? Sync.parseSharePayload(shareRaw) : null;
-      const hasValidShareUrl = Boolean(parsedShare && Sync.isValidScriptUrl(parsedShare.scriptUrl));
-
       state.profile.childName = name;
       state.profile.birthDate = birthDate;
       state.profile.onboarded = true;
       state.settings.pinHash = Engine.hashPin(pin);
-      state.settings.simulationMode = wantSim && !hasValidShareUrl;
+      state.settings.simulationMode = wantSim;
       state.settings.weeklyAllowance = allowance;
       state.settings.allowanceSchedule.enabled = true;
       state.settings.allowanceSchedule.weekday = weekday;
@@ -1194,13 +1341,8 @@
       Engine.initializeScheduleAnchor(state);
 
       syncCfg.familyPin = pin;
-      if (hasValidShareUrl) {
-        syncCfg.scriptUrl = parsedShare.scriptUrl;
-        Sync.saveSyncConfig(syncCfg);
-        await pullFromCloud(true);
-      }
       Sync.saveSyncConfig(syncCfg);
-      persistState(true);
+      persistState(false);
       AudioFX.playHatch();
       showView('home');
       renderAll();
@@ -1746,10 +1888,10 @@
       Sync.saveSyncConfig(syncCfg);
     }
     if (!state.profile.onboarded) {
-      if (parsed.childName) $('ob-name').value = parsed.childName;
-      if (parsed.birthDate) $('ob-birthdate').value = parsed.birthDate;
-      if (parsed.pin) $('ob-pin').value = parsed.pin;
-      if (parsed.scriptUrl) $('ob-share-link').value = parsed.scriptUrl;
+      setOnboardingMode('join');
+      if (parsed.scriptUrl) $('join-link').value = parsed.scriptUrl;
+      if (parsed.pin) $('join-pin').value = parsed.pin;
+      autoJoinOnInit = Boolean(Sync.isValidScriptUrl(parsed.scriptUrl) && /^\d{4}$/.test(parsed.pin || ''));
     }
     try {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -1779,6 +1921,10 @@
     } else {
       renderTopbar();
       showView('onboarding');
+      if (autoJoinOnInit) {
+        autoJoinOnInit = false;
+        performJoinFamily($('join-link').value.trim(), $('join-pin').value.trim());
+      }
     }
 
     registerServiceWorker();

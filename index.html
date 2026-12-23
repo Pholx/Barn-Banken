@@ -42,6 +42,11 @@
           <p class="muted">En lekfull digital sparbössa med <strong>Spendera</strong> och <strong>Spara</strong>. All data stannar hos er familj.</p>
         </div>
 
+        <div class="tabs ob-tabs" role="tablist" aria-label="Välj startläge">
+          <button type="button" class="tab-btn active" id="btn-ob-mode-new" role="tab" aria-selected="true">✨ Nytt barn</button>
+          <button type="button" class="tab-btn" id="btn-ob-mode-join" role="tab" aria-selected="false">📱 Redan barn tillagt?</button>
+        </div>
+
         <form id="form-onboarding" class="card form-stack" autocomplete="off">
           <div class="field">
             <label for="ob-name">Barnets namn</label>
@@ -78,16 +83,6 @@
             </div>
           </div>
 
-          <details class="collapsible">
-            <summary>Redan en familjelänk eller Google Sheets-länk?</summary>
-            <div class="field mt-sm">
-              <label for="ob-share-link">Klistra in delningslänk eller Apps Script-URL</label>
-              <input id="ob-share-link" type="url" placeholder="https://..." />
-              <small class="muted">Lämna tomt om du vill testa lokalt i webbläsaren först.</small>
-              <button id="btn-ob-sheets-guide" class="btn btn-ghost btn-sm mt-xs" type="button">📖 Läs guide: Hur funkar Google Sheets-synk?</button>
-            </div>
-          </details>
-
           <label class="check-inline">
             <input id="ob-sim-mode" type="checkbox" />
             <span>🧪 Starta i simuleringsläge (PC-test — synkar ej till Google Sheets)</span>
@@ -95,6 +90,30 @@
 
           <button class="btn btn-primary btn-lg" type="submit">Starta Barn-Banken</button>
           <p id="ob-error" class="form-error hidden"></p>
+        </form>
+
+        <form id="form-onboarding-join" class="card form-stack hidden" autocomplete="off">
+          <p class="muted small-text">Koppla mobilen eller surfplattan till ett barn som redan är skapat och synkat med Google Sheets.</p>
+
+          <div class="field">
+            <label for="join-link">Delningslänk eller Apps Script-URL (<code>/exec</code>)</label>
+            <input id="join-link" type="text" placeholder="Klistra in länk från första enheten" required />
+          </div>
+
+          <button id="btn-scan-qr" class="btn btn-soft btn-sm" type="button">📷 Skanna QR-kod</button>
+          <div id="qr-scanner-box" class="qr-scanner-box hidden">
+            <video id="qr-video" playsinline muted></video>
+            <button id="btn-scan-stop" class="btn btn-ghost btn-sm mt-xs" type="button">Avbryt kamera</button>
+          </div>
+
+          <div class="field">
+            <label for="join-pin">Föräldra-PIN (4 siffror)</label>
+            <input id="join-pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="••••" required />
+          </div>
+
+          <button id="btn-join-submit" class="btn btn-primary btn-lg" type="submit">Hämta barnets saldo →</button>
+          <p id="join-error" class="form-error hidden"></p>
+          <button id="btn-ob-sheets-guide" class="btn btn-ghost btn-sm" type="button">📖 Hur hittar jag länken / QR-koden?</button>
         </form>
       </section>
 
@@ -302,6 +321,8 @@
         <button id="btn-sorter-cancel" class="btn btn-ghost btn-block mt-sm" type="button">Avbryt</button>
       </section>
     </main>
+
+    <footer class="app-footer" aria-label="Appversion">Barn-Banken v11 · Pholx</footer>
 
     <!-- ================= MODAL: EDIT SAVINGS GOAL (NO PIN) ================= -->
     <div id="modal-goal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-goal-title">
