@@ -23,6 +23,8 @@
 
 var STATE_SHEET_NAME = 'State';
 var HISTORY_SHEET_NAME = 'Historik';
+var BACKUP_LOG_SHEET_NAME = 'BackupLogg';
+var DAILY_BACKUP_SHEET_NAME = 'DagligBackup';
 
 function getConfiguredPin_() {
   return String(PropertiesService.getScriptProperties().getProperty('FAMILY_PIN') || '').trim();
@@ -70,6 +72,100 @@ function verifyPin_(providedPin) {
     return { ok: false, error: 'Fel PIN-kod mot Google Sheets.' };
   }
   return { ok: true };
+}
+
+function appendBackupLog_(ss, txs, spendBal, saveTotal, tz) {
+  var backupSheet = ss.getSheetByName(BACKUP_LOG_SHEET_NAME);
+  if (!backupSheet) {
+    backupSheet = ss.insertSheet(BACKUP_LOG_SHEET_NAME);
+    backupSheet.getRange(1, 1, 1, 8).setValues([[
+      'Datum',
+      'Hink',
+      'Typ',
+      'Belopp (kr)',
+      'Beskrivning',
+      'Spendera-saldo',
+      'Spara-saldo',
+      'TxID'
+    ]]);
+    backupSheet.getRange(1, 1, 1, 8).setFontWeight('bold');
+  }
+
+  if (!Array.isArray(txs) || txs.length === 0) return;
+
+  var lastRow = backupSheet.getLastRow();
+  var seen = {};
+  if (lastRow > 1) {
+    var existingIds = backupSheet.getRange(2, 8, lastRow - 1, 1).getValues();
+    for (var r = 0; r < existingIds.length; r++) {
+      var eid = String(existingIds[r][0] || '').trim();
+      if (eid) seen[eid] = true;
+    }
+  }
+
+  var newRows = [];
+  // Iterate oldest -> newest so rows append strictly top-to-bottom
+  for (var i = txs.length - 1; i >= 0; i--) {
+    var tx = txs[i] || {};
+    var txId = tx.id
+      ? String(tx.id).trim()
+      : (String(tx.date || '') + '|' + String(tx.type || '') + '|' + String(tx.amount || '') + '|' + String(tx.note || ''));
+    if (seen[txId]) continue;
+    seen[txId] = true;
+
+    var dt = tx.date ? new Date(tx.date) : new Date();
+    var formatted = Utilities.formatDate(dt, tz, 'yyyy-MM-dd HH:mm');
+    var bucketLabel = tx.bucket === 'save' ? 'Spara' : (tx.bucket === 'spend' ? 'Spendera' : 'Båda');
+    newRows.push([
+      formatted,
+      bucketLabel,
+      String(tx.type || ''),
+      Math.round(Number(tx.amount) || 0),
+      (tx.emoji ? tx.emoji + ' ' : '') + String(tx.note || ''),
+      i === 0 ? spendBal : '',
+      i === 0 ? saveTotal : '',
+      txId
+    ]);
+  }
+
+  if (newRows.length > 0) {
+    backupSheet.getRange(lastRow + 1, 1, newRows.length, 8).setValues(newRows);
+  }
+}
+
+function appendDailyBackup_(ss, childName, spendBal, saveTotal, stateJson, tz) {
+  var dailySheet = ss.getSheetByName(DAILY_BACKUP_SHEET_NAME);
+  if (!dailySheet) {
+    dailySheet = ss.insertSheet(DAILY_BACKUP_SHEET_NAME);
+    dailySheet.getRange(1, 1, 1, 5).setValues([[
+      'Datum',
+      'Barn',
+      'Spendera (kr)',
+      'Spara (kr)',
+      'StateJSON'
+    ]]);
+    dailySheet.getRange(1, 1, 1, 5).setFontWeight('bold');
+  }
+
+  var todayKey = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var lastRow = dailySheet.getLastRow();
+  var lastKey = '';
+  if (lastRow > 1) {
+    var lastVal = dailySheet.getRange(lastRow, 1).getValue();
+    lastKey = (lastVal instanceof Date)
+      ? Utilities.formatDate(lastVal, tz, 'yyyy-MM-dd')
+      : String(lastVal || '').trim().slice(0, 10);
+  }
+
+  if (lastKey !== todayKey) {
+    dailySheet.getRange(lastRow + 1, 1, 1, 5).setValues([[
+      todayKey,
+      childName,
+      spendBal,
+      saveTotal,
+      stateJson
+    ]]);
+  }
 }
 
 function doGet(e) {
@@ -144,6 +240,7 @@ function doPost(e) {
     }
 
     var state = body.state;
+    var stateJson = JSON.stringify(state);
     var nowIso = new Date().toISOString();
     var childName = (state.profile && state.profile.childName) ? String(state.profile.childName) : '';
 
@@ -151,7 +248,7 @@ function doPost(e) {
     sheets.stateSheet.getRange(2, 1, 1, 3).setValues([[
       nowIso,
       childName,
-      JSON.stringify(state)
+      stateJson
     ]]);
 
     // Refresh human-readable Historik tab
@@ -185,6 +282,14 @@ function doPost(e) {
         ];
       });
       hist.getRange(2, 1, rows.length, 7).setValues(rows);
+    }
+
+    try {
+      var ssBackup = SpreadsheetApp.getActiveSpreadsheet();
+      appendBackupLog_(ssBackup, txs, spendBal, saveTotal, tz);
+      appendDailyBackup_(ssBackup, childName, spendBal, saveTotal, stateJson, tz);
+    } catch (_backupErr) {
+      // Backup tabs must never break primary State/Historik sync
     }
 
     return jsonOut_({ ok: true, updatedAt: nowIso });
