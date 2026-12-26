@@ -33,6 +33,9 @@
   let previousProfileId = null;
   let qrStream = null;
   let qrScanTimer = null;
+  let pendingCloudPush = false;
+  let lastAutoPullAt = 0;
+  let cloudPullInFlight = false;
 
   // Active coin sorter session
   let sorter = {
@@ -115,6 +118,21 @@
     pill.textContent = text;
   }
 
+  function adoptConflictServerState(serverState, toastMsg) {
+    state = Engine.normalizeState(serverState);
+    Engine.reconcileState(state);
+    Sync.saveLocalState(state);
+    pendingCloudPush = false;
+    syncCfg.lastSyncedAt = Date.now();
+    Sync.saveSyncConfig(syncCfg);
+    setSyncPill('synced', 'Synkad');
+    renderAll();
+    if (!$('modal-parent').classList.contains('hidden')) {
+      populateParentForms();
+    }
+    showToast(toastMsg || 'Nyare saldo hämtades från Google Sheets!', 3200);
+  }
+
   async function pushToCloudSilent() {
     if (state.settings.simulationMode || (Number(state.simulatedOffsetDays) || 0) > 0) {
       setSyncPill('local', 'Testläge');
@@ -127,11 +145,17 @@
     setSyncPill('syncing', 'Synkar…');
     try {
       await Sync.pushToRemote(syncCfg.scriptUrl, syncCfg.familyPin, state);
+      pendingCloudPush = false;
       syncCfg.lastSyncedAt = Date.now();
       Sync.saveSyncConfig(syncCfg);
       setSyncPill('synced', 'Synkad');
-    } catch (_) {
-      setSyncPill('error', 'Offline');
+    } catch (err) {
+      if (err && err.conflict && err.serverState) {
+        adoptConflictServerState(err.serverState);
+      } else {
+        pendingCloudPush = true;
+        setSyncPill('error', 'Offline');
+      }
     }
   }
 
@@ -140,9 +164,13 @@
       setSyncPill('local', 'Lokal');
       return false;
     }
+    if (cloudPullInFlight) return false;
+    cloudPullInFlight = true;
+    let shouldPushPending = false;
     setSyncPill('syncing', 'Hämtar…');
     try {
       const data = await Sync.pullFromRemote(syncCfg.scriptUrl, syncCfg.familyPin);
+      lastAutoPullAt = Date.now();
       if (data.state && typeof data.state === 'object') {
         const remoteState = Engine.normalizeState(data.state);
         const localTs = state ? (state.updatedAt || 0) : 0;
@@ -151,7 +179,13 @@
           state = remoteState;
           Engine.reconcileState(state);
           Sync.saveLocalState(state);
+          pendingCloudPush = false;
           renderAll();
+          if (remoteTs > localTs && !$('modal-parent').classList.contains('hidden')) {
+            populateParentForms();
+          }
+        } else if (silent && pendingCloudPush && localTs > remoteTs) {
+          shouldPushPending = true;
         }
       }
       syncCfg.lastSyncedAt = Date.now();
@@ -163,6 +197,11 @@
       setSyncPill('error', 'Offline');
       if (!silent) showToast(err.message || 'Kunde inte hämta saldo.');
       return false;
+    } finally {
+      cloudPullInFlight = false;
+      if (shouldPushPending) {
+        pushToCloudSilent();
+      }
     }
   }
 
@@ -356,7 +395,7 @@
         if (unseen.unseenBonus > 0) AudioFX.playHatch();
         else AudioFX.playSparkle();
         Engine.markSaveViewed(state);
-        persistState(true);
+        persistState(false);
       } else {
         flashEl.classList.add('hidden');
       }
@@ -776,6 +815,16 @@
     populateParentForms();
     renderQrPreview();
     $('modal-parent').classList.remove('hidden');
+    if (
+      state && state.profile.onboarded &&
+      !state.settings.simulationMode &&
+      Sync.isValidScriptUrl(syncCfg.scriptUrl) &&
+      syncCfg.familyPin &&
+      !pendingCloudPush &&
+      (Date.now() - lastAutoPullAt > 4000)
+    ) {
+      pullFromCloud(true);
+    }
   }
 
   function populateParentForms() {
@@ -1298,6 +1347,30 @@
    * EVENT BINDING
    * ======================================================================== */
   function bindEvents() {
+    // Auto-sync when returning to foreground or regaining connectivity
+    function syncOnResumeOrOnline() {
+      if (
+        !state || !state.profile.onboarded ||
+        state.settings.simulationMode ||
+        (Number(state.simulatedOffsetDays) || 0) > 0 ||
+        !Sync.isValidScriptUrl(syncCfg.scriptUrl) ||
+        !syncCfg.familyPin
+      ) {
+        return;
+      }
+      if (pendingCloudPush) {
+        pushToCloudSilent();
+      } else if (Date.now() - lastAutoPullAt > 4000) {
+        pullFromCloud(true);
+      }
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        syncOnResumeOrOnline();
+      }
+    });
+    window.addEventListener('online', syncOnResumeOrOnline);
+
     // Topbar
     $('btn-back').addEventListener('click', function () {
       if (currentView === 'onboarding' && addingAnotherChild) {
@@ -2028,14 +2101,20 @@
       renderQrPreview();
       try {
         await Sync.pushToRemote(syncCfg.scriptUrl, syncCfg.familyPin, state);
+        pendingCloudPush = false;
         syncCfg.lastSyncedAt = Date.now();
         Sync.saveSyncConfig(syncCfg);
         populateParentForms();
         renderTopbar();
         showToast('Kopplad och synkad med Google Sheets!');
       } catch (err) {
-        $('sync-status-msg').textContent = 'Fel: ' + err.message;
-        showToast(err.message);
+        if (err && err.conflict && err.serverState) {
+          adoptConflictServerState(err.serverState, 'Nyare saldo fanns redan i Google Sheets och hämtades!');
+          $('sync-status-msg').textContent = 'Kopplad! Hämtade nyare saldo från Google Sheets.';
+        } else {
+          $('sync-status-msg').textContent = 'Fel: ' + err.message;
+          showToast(err.message);
+        }
       }
     });
 
@@ -2093,6 +2172,7 @@
         const imported = await Sync.readJsonBackup(file);
         state = Engine.normalizeState(imported);
         Engine.reconcileState(state);
+        state.updatedAt = Date.now();
         persistState(true);
         populateParentForms();
         renderAll();

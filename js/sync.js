@@ -246,7 +246,13 @@
     }
     const data = await res.json();
     if (!data || !data.ok) {
-      throw new Error((data && data.error) || 'Fel vid sparning till Google Sheets.');
+      const err = new Error((data && data.error) || 'Fel vid sparning till Google Sheets.');
+      if (data && data.conflict) {
+        err.conflict = true;
+        err.serverState = data.state || null;
+        err.serverUpdatedAt = data.serverUpdatedAt || 0;
+      }
+      throw err;
     }
     return data;
   }

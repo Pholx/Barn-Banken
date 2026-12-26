@@ -55,6 +55,12 @@ When connected to your own Google Sheet via [`apps-script/Code.gs`](./apps-scrip
 
 Backup tabs run inside an isolated `try/catch` block in `Code.gs`, so a backup error can never block normal `State` / `Historik` sync.
 
+### Multi-Device Sync Safety
+- **Server-side stale-write guard (`updatedAt`):** `Code.gs` rejects writes if a newer `State` already exists in the sheet, returning `{ conflict: true, state }` so the older device automatically refreshes instead of overwriting newer purchases.
+- **Auto-refresh on resume & Parent Menu:** Returning a backgrounded PWA to the foreground (`visibilitychange`) or opening the PIN-protected Parent Menu automatically fetches fresh balances (throttled).
+- **Offline retry:** If a save fails while offline, the app queues a retry and pushes automatically as soon as connectivity returns (`online` event).
+- **Read-only flash viewing:** Opening **Spara** to celebrate new interest or hatched bonus marks the flash as seen locally without writing back to Google Sheets.
+
 ---
 
 ## 🛠️ Setting Up Google Sheets Sync (6 Steps)

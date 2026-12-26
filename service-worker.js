@@ -2,7 +2,7 @@
  * Barn-Banken Offline Service Worker
  * Bump CACHE_NAME whenever any asset is updated.
  */
-const CACHE_NAME = 'barn-banken-v20';
+const CACHE_NAME = 'barn-banken-v21';
 
 const APP_ASSETS = [
   './',

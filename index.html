@@ -329,7 +329,7 @@
       </section>
     </main>
 
-    <footer class="app-footer" aria-label="Appversion">Barn-Banken v20 · Pholx</footer>
+    <footer class="app-footer" aria-label="Appversion">Barn-Banken v21 · Pholx</footer>
 
     <!-- ================= MODAL: EDIT SAVINGS GOAL (NO PIN) ================= -->
     <div id="modal-goal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-goal-title">
@@ -847,7 +847,7 @@
           <h4>Var sparas datan?</h4>
           <ul class="guide-bullets">
             <li><strong>Lokalt läge (standard):</strong> All data sparas enbart lokalt i webbläsaren (<code>localStorage</code>) på din enhet. Inget skickas någonstans.</li>
-            <li><strong>Med Google Sheets-synk:</strong> All data sparas i <strong>ditt eget Google Kalkylark</strong> på din Google Drive. Skriptet skapar automatiskt fyra flikar: <code>State</code> (aktuellt saldo &amp; inställningar), <code>Historik</code> (läsbar tabell med senaste händelserna överst), <code>BackupLogg</code> (permanent backup uppifrån och ner där nya händelser bara läggs till) och <code>DagligBackup</code> (en komplett daglig säkerhetskopia). Vid nollställning arkiveras allt i en ny flik döpt till <code>Borttaget_ÅÅÅÅ-MM-DD_HHMM</code>.</li>
+            <li><strong>Med Google Sheets-synk:</strong> All data sparas i <strong>ditt eget Google Kalkylark</strong> på din Google Drive. Skriptet skapar automatiskt fyra flikar: <code>State</code> (aktuellt saldo &amp; inställningar), <code>Historik</code> (läsbar tabell med senaste händelserna överst), <code>BackupLogg</code> (permanent backup uppifrån och ner där nya händelser bara läggs till) och <code>DagligBackup</code> (en komplett daglig säkerhetskopia). Google Sheets skyddar automatiskt mot överskrivning från en äldre enhet (<code>updatedAt</code>-spärr), och appen hämtar/synkar automatiskt när den väcks eller återfår nät. Vid nollställning arkiveras allt i en ny flik döpt till <code>Borttaget_ÅÅÅÅ-MM-DD_HHMM</code>.</li>
             <li><strong>Integritet:</strong> Appen har ingen egen server och lagrar inga personuppgifter. Kommunikationen går direkt mellan era enheter och ditt eget Google Apps Script, skyddat av din 4-siffriga <code>FAMILY_PIN</code>.</li>
           </ul>
         </div>
@@ -865,6 +865,7 @@
             <li>Klicka <strong>Godkänn åtkomst</strong> och välj ditt konto. Om Google visar <em>&quot;Google har inte verifierat den här appen&quot;</em> (normalt för egna privata skript): klicka <strong>Avancerat</strong> → <strong>Gå till [projektnamn] (osäkert)</strong> → <strong>Tillåt</strong>.</li>
             <li>Kopiera <strong>Webbadressen</strong> (slutar på <code>/exec</code>), klistra in den i <strong>Föräldramenyn → Synk &amp; Test</strong> och tryck <strong>Spara &amp; synka</strong>. Skanna sedan QR-koden på övriga enheter!</li>
           </ol>
+          <p class="muted small-text mt-xs"><strong>Uppdatera koden senare:</strong> Klistra in ny <code>Code.gs</code> → Spara → <strong>Implementera → Hantera implementeringar → ✏️ → Version: Ny version → Implementera</strong> (då behålls samma <code>/exec</code>-URL och inget behöver ändras i mobilen).</p>
           <div class="guide-security-box">
             <strong>🛡️ Varför &quot;Vem har åtkomst: Alla&quot; — kan hela internet se vårt kalkylark?</strong>
             <ul class="guide-bullets">

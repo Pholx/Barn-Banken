@@ -240,6 +240,27 @@ function doPost(e) {
     }
 
     var state = body.state;
+    var incomingTs = Number(state.updatedAt) || 0;
+    var existingJson = sheets.stateSheet.getRange(2, 3).getValue();
+    var existingState = null;
+    if (existingJson) {
+      try {
+        existingState = JSON.parse(String(existingJson));
+      } catch (_parseErr) {
+        existingState = null;
+      }
+    }
+    var existingTs = (existingState && typeof existingState.updatedAt === 'number') ? existingState.updatedAt : 0;
+    if (existingTs > incomingTs && !body.force) {
+      return jsonOut_({
+        ok: false,
+        conflict: true,
+        error: 'Nyare saldo finns redan i Google Sheets.',
+        state: existingState,
+        serverUpdatedAt: existingTs
+      });
+    }
+
     var stateJson = JSON.stringify(state);
     var nowIso = new Date().toISOString();
     var childName = (state.profile && state.profile.childName) ? String(state.profile.childName) : '';
