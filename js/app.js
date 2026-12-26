@@ -35,7 +35,8 @@
   let qrScanTimer = null;
   let pendingCloudPush = false;
   let lastAutoPullAt = 0;
-  let cloudPullInFlight = false;
+  let cloudPullSeq = 0;
+  let cloudPullInFlightProfile = null;
 
   // Active coin sorter session
   let sorter = {
@@ -142,14 +143,17 @@
       setSyncPill('local', 'Lokal');
       return;
     }
+    const reqProfileId = Sync.listProfiles().activeId;
     setSyncPill('syncing', 'Synkar…');
     try {
       await Sync.pushToRemote(syncCfg.scriptUrl, syncCfg.familyPin, state);
+      if (Sync.listProfiles().activeId !== reqProfileId || addingAnotherChild) return;
       pendingCloudPush = false;
       syncCfg.lastSyncedAt = Date.now();
       Sync.saveSyncConfig(syncCfg);
       setSyncPill('synced', 'Synkad');
     } catch (err) {
+      if (Sync.listProfiles().activeId !== reqProfileId || addingAnotherChild) return;
       if (err && err.conflict && err.serverState) {
         adoptConflictServerState(err.serverState);
       } else {
@@ -164,18 +168,24 @@
       setSyncPill('local', 'Lokal');
       return false;
     }
-    if (cloudPullInFlight) return false;
-    cloudPullInFlight = true;
+    const reqProfileId = Sync.listProfiles().activeId;
+    if (cloudPullInFlightProfile && cloudPullInFlightProfile === reqProfileId) return false;
+    const mySeq = ++cloudPullSeq;
+    cloudPullInFlightProfile = reqProfileId;
     let shouldPushPending = false;
     setSyncPill('syncing', 'Hämtar…');
     try {
       const data = await Sync.pullFromRemote(syncCfg.scriptUrl, syncCfg.familyPin);
+      if (Sync.listProfiles().activeId !== reqProfileId || addingAnotherChild || mySeq !== cloudPullSeq) {
+        return false;
+      }
       lastAutoPullAt = Date.now();
       if (data.state && typeof data.state === 'object') {
         const remoteState = Engine.normalizeState(data.state);
         const localTs = state ? (state.updatedAt || 0) : 0;
         const remoteTs = remoteState.updatedAt || 0;
-        if (force || !silent || remoteTs >= localTs) {
+        // Strict > for silent pulls so local-only lastViewedInterest/Bonus marks aren't overwritten
+        if (force || !silent || remoteTs > localTs) {
           state = remoteState;
           Engine.reconcileState(state);
           Sync.saveLocalState(state);
@@ -194,12 +204,17 @@
       if (!silent) showToast('Saldo hämtat från Google Sheets!');
       return true;
     } catch (err) {
+      if (Sync.listProfiles().activeId !== reqProfileId || addingAnotherChild || mySeq !== cloudPullSeq) {
+        return false;
+      }
       setSyncPill('error', 'Offline');
       if (!silent) showToast(err.message || 'Kunde inte hämta saldo.');
       return false;
     } finally {
-      cloudPullInFlight = false;
-      if (shouldPushPending) {
+      if (mySeq === cloudPullSeq) {
+        cloudPullInFlightProfile = null;
+      }
+      if (shouldPushPending && Sync.listProfiles().activeId === reqProfileId && !addingAnotherChild) {
         pushToCloudSilent();
       }
     }
@@ -977,6 +992,8 @@
     if (!Sync.setActiveProfile(id)) return;
     addingAnotherChild = false;
     previousProfileId = null;
+    pendingCloudPush = false;
+    lastAutoPullAt = 0;
     syncCfg = Sync.loadSyncConfig();
     const saved = Sync.loadLocalState();
     state = saved ? Engine.normalizeState(saved) : Engine.createDefaultState();
@@ -1351,6 +1368,7 @@
     function syncOnResumeOrOnline() {
       if (
         !state || !state.profile.onboarded ||
+        addingAnotherChild ||
         state.settings.simulationMode ||
         (Number(state.simulatedOffsetDays) || 0) > 0 ||
         !Sync.isValidScriptUrl(syncCfg.scriptUrl) ||
@@ -1405,6 +1423,8 @@
       previousProfileId = Sync.listProfiles().activeId;
       addingAnotherChild = true;
       parentUnlocked = false;
+      pendingCloudPush = false;
+      lastAutoPullAt = 0;
       $('modal-profiles').classList.add('hidden');
       $('modal-parent').classList.add('hidden');
       syncCfg = { scriptUrl: '', familyPin: '', lastSyncedAt: null };
@@ -2227,6 +2247,8 @@
       }
 
       const removed = Sync.removeActiveProfile();
+      pendingCloudPush = false;
+      lastAutoPullAt = 0;
       syncCfg = Sync.loadSyncConfig();
       const nextSaved = Sync.loadLocalState();
       state = nextSaved ? Engine.normalizeState(nextSaved) : Engine.createDefaultState();
